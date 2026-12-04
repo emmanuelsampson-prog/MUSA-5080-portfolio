@@ -1,0 +1,394 @@
+---
+title: "MUSA 5080 · Week 12: Space-Time Prediction"
+subtitle: "Forecasting Indego bike share demand"
+author: "Emmanuel A. Sampson"
+date: "2026-11-25"
+date-format: "D MMMM YYYY"
+categories: [MUSA 5080, space-time, Poisson, forecasting, bike share]
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-copy: true
+    df-print: kable
+    theme: cosmo
+execute:
+  warning: false
+  message: false
+editor: visual
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(dplyr)
+library(tidyr)
+library(knitr)
+```
+
+::: callout-note
+## Week at a glance
+
+- **Lecturer:** Dr. Elizabeth Delmelle
+- **Topic:** predicting hourly Indego bike share trips by station, i.e. a model that is spatial *and* temporal at once.
+- **Lab:** `week12_lab.qmd`, building a space-time Poisson model and adding weather.
+- **The big shift:** in earlier weeks every row was a *place* (a house, a fishnet cell). This week every row is a **place at an hour**, and the features come from **nearby times** rather than nearby places.
+:::
+
+## Key takeaways
+
+1.  A space-time dataset is a **panel**: one row per station × hour. Most of those rows are hours with no trips, and they are not in the raw file, so I have to create them.
+2.  A feature is only legitimate if I would **actually know it at the moment of forecasting**. The forecast horizon decides which lags are allowed.
+3.  Always **train on the past and test on the future**, never the reverse.
+4.  Counts call for **Poisson**, not OLS (OLS produced negative trip predictions), and **count predictors should enter as `log1p()`**.
+5.  A model is only worth something if it beats **simple baselines**: predict zero, same hour last week, and a station × day × hour lookup table. Here those baselines were surprisingly hard to beat.
+6.  Choosing the "best" model depends on the **error metric**, and the metric should reflect what an error costs in practice (an empty dock at rush hour).
+7.  Temporal validation cannot check rare events (the Eagles parade), and a model trained in winter under-predicts a spring ramp-up.
+
+## Opening scenario: forecasting by intuition
+
+The class opened with a forecasting exercise. On **Wednesday, 12 March 2025, at 6:00 AM**, predict the trips starting at each station between **7:00 and 9:59 AM**, using only what is known at 6 AM.
+
+```{r}
+#| label: opening-scenario
+opening <- tibble(
+  station     = c(3012, 3066, 3034, 3022, 3038, 3010),
+  miles_ch    = c(1.0, 0.7, 1.3, 1.1, 1.7, 0.4),  # miles from City Hall
+  am3to5      = c(0, 0, 1, 0, 1, 2),              # 3–5 AM today
+  yesterday   = c(24, 15, 14, 6, 0, 8),           # 7–9 AM yesterday
+  last_wed    = c(16, 15, 13, 2, 0, 9),           # 7–9 AM last Wednesday
+  actual      = c(20, 13, 7, 10, 6, 9)            # revealed afterwards
+)
+
+opening |>
+  mutate(average = (yesterday + last_wed) / 2) |>
+  summarise(
+    `MAE: yesterday` = mean(abs(yesterday - actual)),
+    `MAE: last Wednesday` = mean(abs(last_wed - actual)),
+    `MAE: average of both` = mean(abs(average - actual))
+  ) |>
+  mutate(across(everything(), \(x) round(x, 1)))
+```
+
+The "yesterday" rule gives an MAE of **4.0**, "last week" gives **4.3**, and averaging the two gives **3.5**. Combining two noisy signals beats either one alone, which is the intuition behind putting several lags in one model.
+
+::: callout-important
+## Station 3038
+
+Station 3038 had **zero** trips yesterday and **zero** last Wednesday, yet **six** actually happened. Every rule based on its own history predicts zero. This is the case to keep in mind: lags can only repeat the past, so a station whose demand changes (or that has little history) defeats them. It foreshadows the new-station problem and the spring ramp-up later in the lecture.
+:::
+
+## Every row is a place at an hour
+
+### From cross-section to panel
+
+| Cross-section (earlier weeks)        | Panel (this week)                   |
+|------------------------------------|------------------------------------|
+| One row per house or fishnet cell    | One row per **station × hour**      |
+| `cell`, `burglaries`                 | `station`, `hour`, `trips`          |
+| Features come from nearby **places** | Features come from nearby **times** |
+
+### The rows that don't exist
+
+- 264 stations × 2,160 hours (1 January to 31 March 2025) = **570,240** station-hours.
+- Only **122,503** of them appear in the trip file.
+- So **78.5%** of the panel is zeros that I have to create myself.
+
+```{r}
+#| label: build-panel
+#| eval: false
+study_panel <- indego %>%
+  count(start_station, interval60, name = "Trip_Count") %>%
+  complete(start_station, interval60 = all_hours,
+           fill = list(Trip_Count = 0))
+```
+
+`count()` only produces rows for hours that had at least one trip. `complete()` adds every missing station-hour combination and fills it with zero.
+
+### Why the zeros have to exist
+
+A toy station with trips at 7:00 and 10:00 and nothing in between shows the problem:
+
+```{r}
+#| label: zeros-demo
+raw <- tibble(hour = c(7, 10), trips = c(2, 1))
+
+# Without the zero rows: lag(1) at 10:00 points to 7:00, three hours earlier
+raw |> mutate(lag1 = lag(trips, 1))
+
+# With the zero rows: lag(1) at 10:00 correctly points to 9:00
+raw |>
+  complete(hour = 7:10, fill = list(trips = 0)) |>
+  mutate(lag1 = lag(trips, 1))
+```
+
+Without the zero rows the model never sees a quiet hour, and **every lag is wrong**, because `lag()` counts rows, not hours.
+
+## You can only use what you'd know
+
+### Temporal lags
+
+A lag is **the same station's count *k* hours earlier**.
+
+```{r}
+#| label: lags
+#| eval: false
+study_panel <- study_panel %>%
+  arrange(start_station, interval60) %>%
+  group_by(start_station) %>%
+  mutate(lag1   = lag(Trip_Count, 1),
+         lag3   = lag(Trip_Count, 3),
+         lag24  = lag(Trip_Count, 24),    # same hour yesterday
+         lag168 = lag(Trip_Count, 168)) %>% # same hour last week
+  ungroup()
+```
+
+The `arrange()` and `group_by()` matter: without grouping, the first rows of one station would borrow lags from the end of the previous station.
+
+### The forecast horizon
+
+At **6:00 AM** I predict the **8:00 AM** hour. Which lags are actually available?
+
+| Feature  | Refers to      | Known at 6 AM?                   |
+|----------|----------------|----------------------------------|
+| `lag1`   | 7 AM today     | **No**                           |
+| `lag2`   | 6 AM today     | **No** (the hour isn't over yet) |
+| `lag3`   | 5 AM today     | Yes                              |
+| `lag24`  | 8 AM yesterday | Yes                              |
+| `lag168` | 8 AM last week | Yes                              |
+
+::: callout-tip
+## Rule
+
+The forecast horizon decides the shortest lag allowed. With a two-hour horizon, `lag1` and `lag2` are **leakage**: they would make the model look excellent in testing and be impossible to use in operations.
+:::
+
+### Train on the past, test on the future
+
+```         
+Jan 8 ———————————————— Mar 4 | Mar 5 ———————— Mar 31
+           TRAIN             |       TEST
+       345,408 rows          |   166,536 rows
+```
+
+- Never the reverse; a random split would let the model "see" the future.
+- Training starts on **8 January**, not 1 January, because `lag168` needs a full week of history.
+- **257 stations** appear in both periods (257 × 1,344 training hours = 345,408; 257 × 648 test hours = 166,536).
+- **Seven stations open in March**, so they have no training history at all.
+
+## Poisson, again
+
+### Why not OLS?
+
+| Model                             | Share of test predictions \< 0 |
+|-----------------------------------|--------------------------------|
+| OLS: hour + day                   | 5.6%                           |
+| OLS: lags + station fixed effects | **18.4%**                      |
+
+OLS happily predicts negative bike trips. Poisson models the **log of the expected count** and then exponentiates, so its predictions can never fall below zero.
+
+### Reading the coefficients
+
+Time-only Poisson model; the reference category is **midnight on a Monday**.
+
+```{r}
+#| label: coef-table
+tibble(
+  term = c("8 AM", "5 PM", "Saturday"),
+  beta = c(1.89, 2.17, -0.32)
+) |>
+  mutate(`e^beta` = round(exp(beta), 2),
+         meaning = c("6.6× the midnight rate",
+                     "8.8× the midnight rate",
+                     "about 27% fewer trips than Monday"))
+```
+
+Each coefficient is a **multiplier** on the expected count once exponentiated: e\^β − 1 gives the percentage change. The evening peak (5 PM) is stronger than the morning peak (8 AM).
+
+### Put count predictors on the log scale
+
+In a Poisson model the right-hand side is the *log* of the expected count:
+
+$$\log(\text{expected trips}) = \dots + 0.2 \times \text{lag24}$$
+
+If `lag24` goes in raw, its effect is exponential:
+
+- Yesterday had 2 trips → multiply by e^0.4^ ≈ **1.5**
+- Yesterday had 20 trips → multiply by e^4^ ≈ **55**
+
+A busy station's lag therefore explodes the prediction. The fix is to log the count predictor with `log1p()` (log(1 + x), which handles zeros):
+
+| Model            | RMSE     |
+|------------------|----------|
+| hour + day       | 1.02     |
+| \+ raw lags      | **1.80** |
+| \+ `log1p(lags)` | 0.91     |
+
+Raw lags made the model *worse* than having no lags; logged lags made it better.
+
+::: callout-tip
+## Rule
+
+In a Poisson model, put count predictors on the log scale. My understanding of why: the log link logs the **expected outcome**, not the predictors, so with `log1p(lag)` on the right-hand side the coefficient becomes an elasticity-like term (expected trips scale roughly as a power of yesterday's trips) instead of an exponential.
+:::
+
+## Comparing a model to simple baselines
+
+### The baselines
+
+Before trusting a model, compare it with forecasts that need no modelling:
+
+1.  **Predict 0** trips for every station and hour.
+2.  **Same hour last week** (i.e. `lag168`).
+3.  **Lookup table:** the training-period average for that station, day of the week and hour.
+
+```{r}
+#| label: baselines
+#| eval: false
+lookup <- train %>%
+  group_by(start_station, dotw, hour) %>%
+  summarise(pred_lookup = mean(Trip_Count), .groups = "drop")
+
+test <- test %>%
+  left_join(lookup, by = c("start_station", "dotw", "hour")) %>%
+  mutate(pred_zero     = 0,
+         pred_lastweek = lag168,
+         pred_poisson  = predict(best_model, newdata = ., type = "response"))
+
+score <- function(pred, obs) {
+  tibble(MAE  = mean(abs(pred - obs), na.rm = TRUE),
+         RMSE = sqrt(mean((pred - obs)^2, na.rm = TRUE)))
+}
+
+bind_rows(
+  zero      = score(test$pred_zero,     test$Trip_Count),
+  last_week = score(test$pred_lastweek, test$Trip_Count),
+  lookup    = score(test$pred_lookup,   test$Trip_Count),
+  poisson   = score(test$pred_poisson,  test$Trip_Count),
+  .id = "model"
+)
+```
+
+Note `type = "response"`: without it `predict()` returns the log of the expected count.
+
+### Translating the results
+
+1.  **"Predict 0" beats the Poisson model on MAE.** 73% of test station-hours are zero. MAE rewards predictions close to the *typical* value (it is minimised by the median, which is zero), whereas Poisson predicts the conditional *mean*.
+2.  **The lookup table has the lowest MAE** of anything tried. The best model has a slightly lower RMSE than the lookup table, but the difference is small.
+3.  **Station fixed effects beat distance to City Hall**, but a fixed effect cannot produce a prediction for a station that was not in the training data, i.e. the seven stations that opened in March.
+
+### So which model should I choose?
+
+- A forecast of zero would mean never sending a rebalancing truck anywhere. It "wins" MAE and is operationally useless.
+- **RMSE punishes the big misses at busy stations during rush hour**, which are exactly the misses that leave someone at an empty dock.
+- The choice is not purely data-driven; I have to think about the application and what an error means in practice.
+
+| Metric | Minimised by | Rewards | Good when |
+|------------------|------------------|------------------|------------------|
+| MAE | the median | being right on typical (mostly zero) hours | all errors cost the same |
+| RMSE | the mean | avoiding large misses | big misses are disproportionately costly |
+
+### Ridership changed between training and testing
+
+- The best model **under-predicted on 25 of the 27 test days**.
+- On **29 March** it predicted about 1,800 trips; **4,155** happened.
+- Two sources of error: (1) day-to-day swings that a variable such as **weather** may explain; (2) a broader **seasonal ramp-up** into spring that a model trained on January–February levels has never seen. Weather can help with the first; the second is a change in the underlying level that the training period cannot teach.
+
+### Fly Eagles Fly
+
+- **14 February 2025** (the Super Bowl parade): **4,192** trips against an average of **2,319** on other Fridays.
+- A parade dummy gets a coefficient of e^0.65^ ≈ **1.9×**.
+- Its effect on test MAE is **zero**, because there is no parade in March.
+
+::: callout-note
+## Lesson
+
+I can *learn* a rare event, but a temporal split cannot *check* it. Rare-event dummies mostly protect the other coefficients from being distorted by the outlier.
+:::
+
+## Lab: `week12_lab.qmd`
+
+Build a space-time model, then add weather.
+
+### Traps to read before starting
+
+- **Ordered factors.** `wday(label = TRUE)` returns an *ordered* factor, so `glm()` uses polynomial contrasts and the output shows `dotw.L`, `dotw.Q`, etc. Convert it to an unordered factor first.
+- **Time zones.** Weather from `riem` is in **UTC**; trip times are local clock time. Convert before joining (and note that daylight saving time began on 9 March 2025, inside the test period, so the offset changes from −5 to −4 hours).
+- **Duplicate weather reports.** The airport sometimes reports more than once an hour. Collapse to **one row per hour before** joining, or the join duplicates station-hours.
+- **Slow fixed effects.** The station fixed-effects model takes 1–2 minutes to fit. Let it run; there is a `fixest` fallback.
+- **Checkpoints.** Each part of the lab has one. If my numbers are off, fix it before moving on.
+
+### Code sketch
+
+```{r}
+#| label: lab-sketch
+#| eval: false
+library(tidyverse)
+library(lubridate)
+library(riem)
+
+# Day of week as an unordered factor, Monday as the reference
+study_panel <- study_panel %>%
+  mutate(hour = hour(interval60),
+         hour_f = factor(hour),
+         dotw = wday(interval60, label = TRUE, week_start = 1),
+         dotw = relevel(factor(dotw, ordered = FALSE), ref = "Mon"))
+
+# Weather: UTC -> local time, then one row per hour
+weather <- riem_measures(station = "PHL",
+                         date_start = "2025-01-01",
+                         date_end   = "2025-04-01") %>%
+  mutate(interval60 = floor_date(with_tz(valid, tzone = "America/New_York"), "hour")) %>%
+  group_by(interval60) %>%
+  summarise(temp   = mean(tmpf, na.rm = TRUE),
+            precip = max(p01i, na.rm = TRUE),   # hourly accumulation: take max, not sum
+            wind   = mean(sknt, na.rm = TRUE),
+            .groups = "drop") %>%
+  mutate(across(c(temp, precip, wind), ~ ifelse(is.infinite(.x), NA, .x)))
+
+study_panel <- study_panel %>% left_join(weather, by = "interval60")
+
+# Split by time
+train <- study_panel %>% filter(interval60 >= ymd("2025-01-08", tz = "America/New_York"),
+                                interval60 <  ymd("2025-03-05", tz = "America/New_York"))
+test  <- study_panel %>% filter(interval60 >= ymd("2025-03-05", tz = "America/New_York"))
+
+# Space-time Poisson with station fixed effects and logged lags
+m_fe <- glm(Trip_Count ~ hour_f + dotw +
+              log1p(lag3) + log1p(lag24) + log1p(lag168) +
+              temp + precip + factor(start_station),
+            family = poisson, data = train)
+
+# Faster equivalent with fixest
+library(fixest)
+m_fe_fast <- fepois(Trip_Count ~ log1p(lag3) + log1p(lag24) + log1p(lag168) +
+                      temp + precip | start_station + hour_f + dotw,
+                    data = train)
+```
+
+The trip timestamps must also be in `America/New_York`; if they were parsed as UTC, use `force_tz()` (same clock time, new zone) rather than `with_tz()` (same instant, new clock time).
+
+## Glossary
+
+| Term | Meaning |
+|------------------------------------|------------------------------------|
+| Panel data | Repeated observations of the same units over time (here, station × hour) |
+| Temporal lag | The same unit's value *k* periods earlier |
+| Forecast horizon | How far ahead the forecast is made; sets the shortest usable lag |
+| Leakage | Using information that would not be available at forecast time |
+| Temporal split | Training on an earlier period, testing on a later one |
+| Fixed effect | A separate intercept per unit (station); cannot predict unseen units |
+| `log1p()` | log(1 + x); logs counts that include zeros |
+| Baseline | A simple, model-free forecast a model must beat to be worth using |
+| MAE / RMSE | Mean absolute error / root mean squared error; RMSE penalises large misses more |
+
+## Questions I'm taking away
+
+1.  How would I forecast the seven new March stations? Distance to City Hall, nearby-station demand or land use could stand in for a fixed effect.
+2.  Would rolling re-training (re-fitting each week on the most recent data) fix the spring under-prediction better than adding weather?
+3.  Since 73% of station-hours are zero, would a zero-inflated or negative binomial model be a better fit than plain Poisson?
+4.  For rebalancing decisions, should the evaluation focus only on busy stations during peak hours rather than averaging over every station-hour?
