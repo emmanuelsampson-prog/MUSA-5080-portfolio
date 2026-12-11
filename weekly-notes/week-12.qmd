@@ -87,7 +87,7 @@ Station 3038 had **zero** trips yesterday and **zero** last Wednesday, yet **six
 ### From cross-section to panel
 
 | Cross-section (earlier weeks)        | Panel (this week)                   |
-|------------------------------------|------------------------------------|
+|--------------------------------------|-------------------------------------|
 | One row per house or fishnet cell    | One row per **station × hour**      |
 | `cell`, `burglaries`                 | `station`, `hour`, `trips`          |
 | Features come from nearby **places** | Features come from nearby **times** |
@@ -288,7 +288,7 @@ Note `type = "response"`: without it `predict()` returns the log of the expected
 - The choice is not purely data-driven; I have to think about the application and what an error means in practice.
 
 | Metric | Minimised by | Rewards | Good when |
-|------------------|------------------|------------------|------------------|
+|----|----|----|----|
 | MAE | the median | being right on typical (mostly zero) hours | all errors cost the same |
 | RMSE | the mean | avoiding large misses | big misses are disproportionately costly |
 
@@ -375,7 +375,7 @@ The trip timestamps must also be in `America/New_York`; if they were parsed as U
 ## Glossary
 
 | Term | Meaning |
-|------------------------------------|------------------------------------|
+|----|----|
 | Panel data | Repeated observations of the same units over time (here, station × hour) |
 | Temporal lag | The same unit's value *k* periods earlier |
 | Forecast horizon | How far ahead the forecast is made; sets the shortest usable lag |

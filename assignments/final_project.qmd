@@ -1,0 +1,1490 @@
+---
+title: "Which Five Schools?"
+subtitle: "Forecasting school-window crashes and designing an evaluation of Philadelphia’s speed camera pilot · MUSA 5080 Final Challenge"
+author: "Frederick Abalo, Leo Leung, Yogi Patnaik, and Emmanuel Sampson"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    code-tools: true
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(dplyr)
+library(tidyr)
+library(tibble)
+library(stringr)
+library(forcats)
+library(ggplot2)
+library(sf)
+library(FNN)
+library(spdep)
+library(pROC)
+library(knitr)
+
+options(scipen = 999, timeout = 600)   # the public downloads can be slow
+
+crs_phl <- 2272                        # PA South State Plane, US feet
+buffer_ft <- 1312                      # 400 m around each school
+spacing_ft <- 2 * buffer_ft            # 800 m: two cameras closer than this share streets
+school_hours <- c(7, 8, 14, 15)        # 7-9 am and 2-4 pm
+school_months <- c(9:12, 1:6)          # September to June
+
+val_year <- 2021                       # 2021-22: used to choose the model
+test_year <- 2022                      # 2022-23: held back from every choice
+forecast_year <- 2023                  # 2023-24: the first year our data does not fully cover
+
+# Every download is saved here, so the report only downloads once.
+# Delete this folder to download fresh data.
+cache_dir <- "data/final_project"
+dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+
+mae  <- function(actual, predicted) mean(abs(actual - predicted))
+rmse <- function(actual, predicted) sqrt(mean((actual - predicted)^2))
+
+# Crashes at the k schools with the highest score (ties go to the lower school ID)
+top_k <- function(score, actual, k) sum(actual[order(score, decreasing = TRUE)][1:k])
+
+# Small helpers for the text
+sy_label <- function(y) paste0(y, "–", substr(as.character(y + 1), 3, 4))
+num <- function(x, d = 0) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 0) paste0(formatC(100 * x, format = "f", digits = d), "%")
+compare_word <- function(a, b) if (a > b) "more than" else if (a == b) "the same as" else "fewer than"
+```
+
+```{r}
+#| label: get-data
+#| include: false
+# ---- Crash data ----
+# The City publishes PennDOT crash extracts as ArcGIS services. A service returns
+# at most 2,000 crashes per request, so we ask for one page at a time until a
+# page comes back with fewer than 2,000 crashes.
+get_crash_pages <- function(service, layer, fields, order_by) {
+  pages <- list()
+  offset <- 0
+  repeat {
+    url <- paste0(
+      "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/",
+      service, "/FeatureServer/", layer, "/query?",
+      "where=1%3D1&outFields=", fields,
+      "&orderByFields=", order_by,
+      "&resultOffset=", offset, "&resultRecordCount=2000&f=geojson"
+    )
+    page <- st_read(url, quiet = TRUE) %>% st_drop_geometry()
+    pages[[length(pages) + 1]] <- page
+    if (nrow(page) < 2000) break
+    offset <- offset + 2000
+  }
+  bind_rows(pages)
+}
+
+crash_file <- file.path(cache_dir, "crashes_raw.rds")
+if (!file.exists(crash_file) && all(file.exists(file.path(cache_dir, paste0(c("c16", "c18", "c19"), ".json"))))) {
+  inputs <- c("c16", "c18", "c19")
+  saveRDS(setNames(lapply(inputs, function(n) jsonlite::fromJSON(
+    file.path(cache_dir, paste0(n, ".json")))), inputs), crash_file)
+}
+if (!file.exists(crash_file)) {
+  # The two older files cut field names to 10 characters
+  c16 <- get_crash_pages("COLLISION_CRASH_2016_2020", 0,
+    "CRN,CRASH_YEAR,CRASH_MONT,DAY_OF_WEE,HOUR_OF_DA,PED_COUNT,BICYCLE_CO,FATAL_COUN,SUSP_SERIO,DEC_LAT,DEC_LONG",
+    "CRN")
+  c18 <- get_crash_pages("collision_crash_2018_2022", 0,
+    "crn,crash_year,crash_mont,day_of_wee,hour_of_da,ped_count,bicycle_co,fatal_coun,susp_serio,dec_lat,dec_long",
+    "crn")
+  c19 <- get_crash_pages("collision_crash_2019_2023", 1,
+    "crn,crash_year,crash_month,day_of_week,hour_of_day,ped_count,bicycle_count,fatal_count,susp_serious_inj_count,dec_lat,dec_long",
+    "crn")
+  saveRDS(list(c16 = c16, c18 = c18, c19 = c19), crash_file)
+}
+crash_list <- readRDS(crash_file)
+
+# ---- Other layers: download once, then read the saved copy ----
+read_cached <- function(name, url) {
+  path <- file.path(cache_dir, paste0(name, ".rds"))
+  geojson <- file.path(cache_dir, paste0(name, ".geojson"))
+  if (!file.exists(path)) saveRDS(st_read(if (file.exists(geojson)) geojson else url, quiet = TRUE), path)
+  readRDS(path)
+}
+
+arcgis <- "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/"
+
+schools_raw <- read_cached("schools",
+  paste0(arcgis, "Schools/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson"))
+
+planning <- read_cached("planning_districts",
+  paste0(arcgis, "Planning_Districts/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson"))
+
+council <- read_cached("council_districts_2024",
+  paste0(arcgis, "Council_Districts_2024/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson"))
+
+# 2020 High Injury Network, from the City's Carto API (the 2025 version overlaps our test year)
+hin <- read_cached("hin_2020",
+  paste0("https://phl.carto.com/api/v2/sql?format=GeoJSON&q=",
+         URLencode("SELECT the_geom FROM high_injury_network_2020", reserved = TRUE)))
+
+# All SEPTA stops (bus, trolley, rail)
+stops <- read_cached("septa_stops",
+  "https://hub.arcgis.com/api/v3/datasets/b227f3ddbe3e47b4bcc7b7c65ef2cef6_0/downloads/data?format=geojson&spatialRefId=4326&where=1%3D1")
+
+# ---- Census tracts, ACS 2018-2022 ----
+# Needs a Census API key in .Renviron (CENSUS_API_KEY) the first time only
+acs_file <- file.path(cache_dir, "acs_2022.rds")
+if (!file.exists(acs_file) &&
+    all(file.exists(file.path(cache_dir, c("acs_2022.csv", "tracts_2022.zip"))))) {
+  # Same ACS table estimates, from the Census bulk files instead of the keyed API.
+  vals <- readr::read_csv(file.path(cache_dir, "acs_2022.csv"),
+                          col_types = readr::cols(GEOID = readr::col_character()))
+  bounds <- st_read(paste0("/vsizip/", normalizePath(file.path(cache_dir, "tracts_2022.zip"))),
+                    quiet = TRUE) %>% filter(COUNTYFP == "101") %>% select(GEOID)
+  saveRDS(inner_join(bounds, vals, by = "GEOID"), acs_file)
+}
+if (!file.exists(acs_file)) {
+  acs <- tidycensus::get_acs(
+    geography = "tract", state = "PA", county = "Philadelphia",
+    year = 2022, survey = "acs5", output = "wide", geometry = TRUE, progress_bar = FALSE,
+    variables = c(pop = "B01003_001", kids = "B09001_001",
+                  hh = "B08201_001", hh_nocar = "B08201_002",
+                  income = "B19013_001",
+                  race_total = "B03002_001", white = "B03002_003")
+  )
+  saveRDS(acs, acs_file)
+}
+acs <- readRDS(acs_file)
+```
+
+```{r}
+#| label: clean-crashes
+#| include: false
+# Give the three files the same column names and types
+fix_names <- function(df) {
+  names(df) <- tolower(names(df))
+  df %>%
+    rename(any_of(c(crash_month = "crash_mont", day_of_week = "day_of_wee",
+                    hour_of_day = "hour_of_da", bicycle_count = "bicycle_co",
+                    fatal_count = "fatal_coun", serious_count = "susp_serio"))) %>%
+    rename(any_of(c(serious_count = "susp_serious_inj_count"))) %>%
+    transmute(
+      crn = as.character(crn),
+      crash_year = as.numeric(crash_year),
+      crash_month = as.numeric(crash_month),
+      day_of_week = as.numeric(day_of_week),
+      hour_of_day = as.numeric(hour_of_day),
+      ped_count = replace_na(as.numeric(ped_count), 0),
+      bicycle_count = replace_na(as.numeric(bicycle_count), 0),
+      fatal_count = replace_na(as.numeric(fatal_count), 0),
+      serious_count = replace_na(as.numeric(serious_count), 0),
+      lat = as.numeric(dec_lat),
+      lon = as.numeric(dec_long)
+    )
+}
+
+# Newest file first, so a crash that appears in two files keeps its newest record
+crashes_all <- bind_rows(
+  fix_names(crash_list$c19),
+  fix_names(crash_list$c18),
+  fix_names(crash_list$c16)
+) %>%
+  distinct(crn, .keep_all = TRUE)
+
+crashes <- crashes_all %>%
+  filter(!is.na(lat), !is.na(lon), lat != 0) %>%
+  mutate(
+    sy = if_else(crash_month >= 9, crash_year, crash_year - 1),   # school year starts in September
+    ped_bike = (ped_count + bicycle_count) > 0,
+    weekday = day_of_week %in% 2:6,                               # PennDOT: 1 = Sunday ... 7 = Saturday
+    school_hour = ped_bike & weekday &
+      crash_month %in% school_months & hour_of_day %in% school_hours,
+    ksi_ped_bike = ped_bike & (fatal_count + serious_count) > 0  # killed or seriously injured
+  ) %>%
+  st_as_sf(coords = c("lon", "lat"), crs = 4326) %>%
+  st_transform(crs_phl)
+```
+
+```{r}
+#| label: schools-features
+#| include: false
+planning <- planning %>% st_transform(crs_phl)
+council <- council %>% st_transform(crs_phl)
+hin <- hin %>% st_transform(crs_phl)
+stops <- stops %>% st_transform(crs_phl)
+
+tracts <- acs %>%
+  st_transform(crs_phl) %>%
+  transmute(
+    GEOID,
+    pct_kids = if_else(popE > 0, kidsE / popE, NA_real_),
+    pct_nocar = if_else(hhE > 0, hh_nocarE / hhE, NA_real_),
+    med_income = if_else(incomeE > 0, as.numeric(incomeE), NA_real_),
+    pct_white = if_else(race_totalE > 0, whiteE / race_totalE, NA_real_)
+  )
+
+# One row per school location. Closed schools (type 4) are dropped, and schools
+# that share a building are kept once.
+schools <- schools_raw %>%
+  st_transform(crs_phl) %>%
+  filter(!st_is_empty(geometry), as.numeric(type) %in% c(1, 2, 3), !is.na(school_name)) %>%
+  mutate(x = round(st_coordinates(.)[, 1]), y = round(st_coordinates(.)[, 2])) %>%
+  distinct(x, y, .keep_all = TRUE) %>%
+  mutate(school_id = row_number(),
+         school_name = str_to_title(school_name)) %>%     # names come in capitals
+
+  select(school_id, school_name, grade_level, type)
+
+# Planning district, council district and census tract of each school.
+# A school on a boundary can match two polygons, so keep its first match.
+schools <- schools %>%
+  st_join(select(planning, planning_district = dist_name)) %>%
+  st_join(select(council, council_district = district)) %>%
+  st_join(tracts) %>%
+  distinct(school_id, .keep_all = TRUE)
+
+# A few schools sit in tracts with no census values: use the city median
+schools <- schools %>%
+  mutate(
+    planning_district = replace_na(planning_district, "Unknown"),
+    pct_kids = replace_na(pct_kids, median(pct_kids, na.rm = TRUE)),
+    pct_nocar = replace_na(pct_nocar, median(pct_nocar, na.rm = TRUE)),
+    med_income = replace_na(med_income, median(med_income, na.rm = TRUE)),
+    pct_white = replace_na(pct_white, median(pct_white, na.rm = TRUE))
+  )
+
+# 400 m buffer around each school
+buffers <- st_buffer(schools, buffer_ft)
+
+# SEPTA stops in the buffer
+schools <- schools %>%
+  mutate(n_stops = lengths(st_intersects(buffers, stops)))
+
+# Miles of the 2020 High Injury Network in the buffer
+hin_in_buffer <- st_intersection(select(buffers, school_id), select(hin)) %>%
+  mutate(len_ft = as.numeric(st_length(geometry))) %>%
+  st_drop_geometry() %>%
+  group_by(school_id) %>%
+  summarize(hin_ft = sum(len_ft))
+
+schools <- schools %>%
+  left_join(hin_in_buffer, by = "school_id") %>%
+  mutate(hin_mi = replace_na(hin_ft, 0) / 5280)
+
+# Each crash counts once: for the nearest school, and only if it is within 400 m
+nearest <- st_nearest_feature(crashes, schools)
+crashes <- crashes %>%
+  mutate(
+    school_id = schools$school_id[nearest],
+    dist_ft = as.numeric(st_distance(geometry, schools$geometry[nearest], by_element = TRUE))
+  )
+near_crashes <- crashes %>% filter(dist_ft <= buffer_ft)
+
+# Each school's 5 nearest schools (the first neighbour found is the school itself)
+school_xy <- st_coordinates(schools)
+nn <- get.knnx(school_xy, school_xy, k = 6)$nn.index[, -1]
+```
+
+```{r}
+#| label: panel
+#| include: false
+# Crashes per school per school year
+counts <- near_crashes %>%
+  st_drop_geometry() %>%
+  filter(sy %in% 2016:2023) %>%
+  group_by(school_id, sy) %>%
+  summarize(
+    y = sum(school_hour),          # the outcome: school-hour ped/bike crashes
+    pb_all = sum(ped_bike),        # ped/bike crashes at any hour
+    n_all = n(),                   # crashes of every kind
+    ksi = sum(ksi_ped_bike),       # ped/bike crashes that killed or seriously injured someone
+    .groups = "drop"
+  )
+
+# Every school in every school year: a year with no crash is a zero, not a missing row
+panel <- counts %>%
+  complete(school_id = schools$school_id, sy = 2016:2023,
+           fill = list(y = 0, pb_all = 0, n_all = 0, ksi = 0))
+
+panel <- panel %>%
+  arrange(school_id, sy) %>%
+  group_by(school_id) %>%
+  mutate(
+    lag1_y = lag(y, 1),
+    lag1_pb = lag(pb_all, 1),
+    lag1_all = lag(n_all, 1),
+    lag1_ksi = lag(ksi, 1),
+    # Past-count rules: ped/bike crashes in the previous 2 or 5 school years.
+    # Before 2016-17 there is no data, so those years count as zero.
+    rule2 = coalesce(lag(pb_all, 1), 0) + coalesce(lag(pb_all, 2), 0),
+    rule5 = coalesce(lag(pb_all, 1), 0) + coalesce(lag(pb_all, 2), 0) +
+      coalesce(lag(pb_all, 3), 0) + coalesce(lag(pb_all, 4), 0) + coalesce(lag(pb_all, 5), 0)
+  ) %>%
+  ungroup() %>%
+  mutate(
+    y = if_else(sy == forecast_year, NA_real_, as.numeric(y)),   # what we forecast
+    ksi_any = if_else(sy == forecast_year, NA_real_, as.numeric(ksi > 0)),
+    covid_era = sy %in% c(2019, 2020)                            # descriptive flag only
+  )
+
+# Neighbouring schools' ped/bike crashes last year (mean of the 5 nearest schools)
+panel <- panel %>% arrange(sy, school_id)
+panel$nb_lag1_pb <- NA_real_
+for (yr in unique(panel$sy)) {
+  rows <- which(panel$sy == yr)                 # one row per school, in school_id order
+  lag_values <- panel$lag1_pb[rows]
+  panel$nb_lag1_pb[rows] <- rowMeans(matrix(lag_values[nn], ncol = 5))
+}
+
+# Add the school features
+panel <- panel %>%
+  left_join(st_drop_geometry(schools), by = "school_id")
+
+# 2016-17 only supplies last year's counts, so the model years start in 2017-18
+model_data <- panel %>% filter(sy %in% 2017:2022)
+forecast_data <- panel %>% filter(sy == forecast_year)
+
+# The same greedy shortlist rule is applied to every ranking in every year.
+# The roster and 2024 council boundaries are fixed retrospective geography.
+school_d <- units::drop_units(st_distance(schools))
+dimnames(school_d) <- list(as.character(schools$school_id), as.character(schools$school_id))
+pick_sites <- function(data, score, k = 5L) {
+  stopifnot(length(score) == nrow(data), all(is.finite(score)))
+  chosen <- integer()
+  districts <- character()
+  for (i in order(-score, data$school_id)) {
+    if (length(chosen) == k) break
+    d <- as.character(data$council_district[i])
+    id <- as.character(data$school_id[i])
+    if (is.na(d) || !nzchar(d) || d %in% districts) next
+    if (length(chosen) && any(school_d[id, as.character(data$school_id[chosen])] < spacing_ft)) next
+    chosen <- c(chosen, i)
+    districts <- c(districts, d)
+  }
+  chosen
+}
+capture5 <- function(data, score) {
+  ix <- pick_sites(data, score)
+  stopifnot(length(ix) == 5L)
+  sum(data$y[ix])
+}
+years <- 2017:2022
+share_zero <- mean(model_data$y == 0)
+```
+
+```{r}
+#| label: models
+#| include: false
+# A–C use only counts from prior school years; D–F are retrospective.
+formulas <- list(
+  `A: school-hour history` = y ~ log1p(lag1_y),
+  `B: + all crash history` = y ~ log1p(lag1_y) + log1p(lag1_pb) + log1p(lag1_all),
+  `C: + neighbouring history` = y ~ log1p(lag1_y) + log1p(lag1_pb) +
+    log1p(lag1_all) + log1p(nb_lag1_pb),
+  `D: + streets and transit (retrospective)` = y ~ log1p(lag1_y) + log1p(lag1_pb) +
+    log1p(lag1_all) + log1p(nb_lag1_pb) + hin_mi + n_stops,
+  `E: + census (retrospective)` = y ~ log1p(lag1_y) + log1p(lag1_pb) +
+    log1p(lag1_all) + log1p(nb_lag1_pb) + hin_mi + n_stops + pct_kids + pct_nocar,
+  `F: + planning district (retrospective)` = y ~ log1p(lag1_y) + log1p(lag1_pb) +
+    log1p(lag1_all) + log1p(nb_lag1_pb) + hin_mi + n_stops + pct_kids + pct_nocar +
+    factor(planning_district)
+)
+eligible <- names(formulas)[1:3]
+spatial_eligible <- names(formulas)[1:5]
+choose_formula <- function(tr, va) {
+  tab <- vapply(eligible, function(m) {
+    p <- predict(glm(formulas[[m]], family = poisson, data = tr),
+                 newdata = va, type = "response")
+    c(capture = capture5(va, p), MAE = mae(va$y, p))
+  }, numeric(2))
+  eligible[order(-tab["capture", ], tab["MAE", ])[1]]
+}
+
+# ---- Validation year: choose the model ----
+val_train <- model_data %>% filter(sy < val_year)
+val_test <- model_data %>% filter(sy == val_year)
+
+validation_table <- tibble()
+for (m in names(formulas)) {
+  fit <- glm(formulas[[m]], family = poisson, data = val_train)
+  pred <- predict(fit, newdata = val_test, type = "response")
+  validation_table <- bind_rows(validation_table, tibble(
+    model = m,
+    MAE = mae(val_test$y, pred),
+    top5 = capture5(val_test, pred),
+    top20 = top_k(pred, val_test$y, 20)
+  ))
+}
+validation_table <- bind_rows(validation_table, tibble(
+  model = c("Repeat last year", "Five-year past-count rule"),
+  MAE = c(mae(val_test$y, val_test$lag1_y), NA),
+  top5 = c(capture5(val_test, val_test$lag1_y), capture5(val_test, val_test$rule5)),
+  top20 = c(top_k(val_test$lag1_y, val_test$y, 20), top_k(val_test$rule5, val_test$y, 20))
+))
+
+main_name <- choose_formula(val_train, val_test)
+main_formula <- formulas[[main_name]]
+```
+
+```{r}
+#| label: test-year
+#| include: false
+# ---- Test year: refit on every earlier year, score once ----
+train <- model_data %>% filter(sy < test_year)
+test_data <- model_data %>% filter(sy == test_year) %>% arrange(school_id)
+
+best5 <- top_k(test_data$y, test_data$y, 5)
+best20 <- top_k(test_data$y, test_data$y, 20)
+
+model_table <- tibble()
+for (m in names(formulas)) {
+  fit <- glm(formulas[[m]], family = poisson, data = train)
+  pred <- predict(fit, newdata = test_data, type = "response")
+  model_table <- bind_rows(model_table, tibble(
+    model = m,
+    MAE = mae(test_data$y, pred),
+    RMSE = rmse(test_data$y, pred),
+    AIC = AIC(fit),
+    top5 = capture5(test_data, pred),
+    top20 = top_k(pred, test_data$y, 20)
+  ))
+}
+model_table <- bind_rows(model_table, tibble(
+  model = c("Repeat last year", "Five-year past-count rule"),
+  MAE = c(mae(test_data$y, test_data$lag1_y), NA),
+  RMSE = c(rmse(test_data$y, test_data$lag1_y), NA),
+  AIC = NA,
+  top5 = c(capture5(test_data, test_data$lag1_y), capture5(test_data, test_data$rule5)),
+  top20 = c(top_k(test_data$lag1_y, test_data$y, 20), top_k(test_data$rule5, test_data$y, 20))
+)) %>%
+  mutate(pct_of_best_top5 = top5 / best5, pct_of_best_top20 = top20 / best20)
+
+# The chosen model on the test year
+main_fit <- glm(main_formula, family = poisson, data = train)
+test_data <- test_data %>%
+  mutate(pred = predict(main_fit, newdata = test_data, type = "response"),
+         error = pred - y)
+
+model_top5 <- capture5(test_data, test_data$pred)
+model_top20 <- top_k(test_data$pred, test_data$y, 20)
+rule_top5 <- capture5(test_data, test_data$rule5)
+rule_top20 <- top_k(test_data$rule5, test_data$y, 20)
+main_mae <- mae(test_data$y, test_data$pred)
+baseline_mae <- mae(test_data$y, test_data$lag1_y)
+
+# Pearson dispersion: well above 1 means the Poisson standard errors are too small
+overdispersion <- sum(residuals(main_fit, type = "pearson")^2) / main_fit$df.residual
+
+coef_table <- as.data.frame(summary(main_fit)$coefficients) %>%
+  rownames_to_column("term") %>%
+  transmute(term, estimate = Estimate, rate_ratio = exp(Estimate),
+            std_error = `Std. Error`, p_value = `Pr(>|z|)`)
+```
+
+```{r}
+#| label: rolling
+#| include: false
+# ---- Every year as a test year: train on all earlier years, predict the next ----
+roll <- tibble()
+for (yr in 2019:2022) {
+  train_r <- model_data %>% filter(sy < yr)
+  test_r <- model_data %>% filter(sy == yr)
+  # First origin uses prespecified A; later origins tune only on the prior year.
+  model_r <- if (yr == 2019) eligible[1] else choose_formula(
+    filter(train_r, sy < yr - 1), filter(train_r, sy == yr - 1))
+  fit <- glm(formulas[[model_r]], family = poisson, data = train_r)
+  pred <- predict(fit, newdata = test_r, type = "response")
+  test_r$pred <- pred
+  rule_picks_r <- test_r[pick_sites(test_r, test_r$rule5), ]
+  model_picks_r <- test_r[pick_sites(test_r, pred), ]
+  roll <- bind_rows(roll, tibble(
+    sy = yr,
+    model = model_r,
+    MAE = mae(test_r$y, pred),
+    model_top5 = capture5(test_r, pred),
+    rule5_top5 = capture5(test_r, test_r$rule5),
+    rule2_top5 = capture5(test_r, test_r$rule2),
+    best5 = top_k(test_r$y, test_r$y, 5),
+    model_top20 = top_k(pred, test_r$y, 20),
+    rule5_top20 = top_k(test_r$rule5, test_r$y, 20),
+    best20 = top_k(test_r$y, test_r$y, 20),
+    all_forecast = sum(pred),
+    all_actual = sum(test_r$y),
+    rulepick_forecast = sum(rule_picks_r$pred),
+    rulepick_actual = sum(rule_picks_r$y),
+    modelpick_forecast = sum(model_picks_r$pred),
+    modelpick_actual = sum(model_picks_r$y)
+  ))
+}
+
+# ---- Is the forecast a fair yardstick? Actual crashes as a share of the forecast ----
+yardstick <- tibble(
+  group = c("All schools", "The five constrained past-count picks",
+            "The five constrained forecast picks"),
+  forecast = c(sum(roll$all_forecast), sum(roll$rulepick_forecast), sum(roll$modelpick_forecast)),
+  actual = c(sum(roll$all_actual), sum(roll$rulepick_actual), sum(roll$modelpick_actual))
+) %>%
+  mutate(ratio = actual / forecast)
+
+ratio_all <- yardstick$ratio[1]
+ratio_rule <- yardstick$ratio[2]
+ratio_model <- yardstick$ratio[3]
+
+roll_n <- nrow(roll)
+roll_wins5 <- sum(roll$model_top5 > roll$rule5_top5)
+roll_ties5 <- sum(roll$model_top5 == roll$rule5_top5)
+roll_wins20 <- sum(roll$model_top20 > roll$rule5_top20)
+roll_ties20 <- sum(roll$model_top20 == roll$rule5_top20)
+```
+
+```{r}
+#| label: spatial-cv
+#| include: false
+# ---- Leave one planning district out ----
+cv_results <- tibble()
+for (d in unique(model_data$planning_district)) {
+  train_cv <- model_data %>% filter(planning_district != d)
+  test_cv <- model_data %>% filter(planning_district == d)
+  for (m in spatial_eligible) {
+    fit <- glm(formulas[[m]], family = poisson, data = train_cv)
+    pred <- predict(fit, newdata = test_cv, type = "response")
+    cv_results <- bind_rows(cv_results, tibble(
+      model = m,
+      planning_district = d,
+      MAE = mae(test_cv$y, pred),
+      mean_actual = mean(test_cv$y),
+      mean_predicted = mean(pred)
+    ))
+  }
+}
+
+cv_summary <- cv_results %>%
+  group_by(model) %>%
+  summarize(mean_MAE = mean(MAE),
+            worst_MAE = max(MAE),
+            worst_district = planning_district[which.max(MAE)])
+
+cv_main <- cv_results %>% filter(model == main_name)
+worst <- cv_main %>% slice_max(MAE, n = 1, with_ties = FALSE)
+
+# ---- Moran's I on the test-year errors ----
+school_weights <- nb2listw(knn2nb(knearneigh(school_xy, k = 5)), style = "W")
+set.seed(5080)
+moran <- moran.mc(test_data$error, school_weights, nsim = 499)
+```
+
+```{r}
+#| label: fairness
+#| include: false
+# Income thirds and majority race of each school's tract
+test_data <- test_data %>%
+  mutate(
+    income_group = case_when(
+      ntile(med_income, 3) == 1 ~ "Lowest-income third",
+      ntile(med_income, 3) == 2 ~ "Middle-income third",
+      TRUE ~ "Highest-income third"
+    ),
+    race_group = if_else(pct_white < 0.5, "Majority non-white tract", "Majority white tract"),
+    model_top20 = rank(-pred, ties.method = "first") <= 20,
+    rule_top20 = rank(-rule5, ties.method = "first") <= 20
+  )
+
+fair_income <- test_data %>%
+  group_by(group = income_group) %>%
+  summarize(
+    schools = n(),
+    share_of_crashes = sum(y) / sum(test_data$y),
+    share_of_model_top20 = sum(model_top20) / 20,
+    share_of_rule_top20 = sum(rule_top20) / 20,
+    MAE = mae(y, pred),
+    mean_error = mean(pred - y)
+  )
+
+fair_race <- test_data %>%
+  group_by(group = race_group) %>%
+  summarize(
+    schools = n(),
+    share_of_crashes = sum(y) / sum(test_data$y),
+    share_of_model_top20 = sum(model_top20) / 20,
+    share_of_rule_top20 = sum(rule_top20) / 20,
+    MAE = mae(y, pred),
+    mean_error = mean(pred - y)
+  )
+
+income_gap <- fair_income %>%
+  mutate(gap = share_of_crashes - share_of_model_top20) %>%
+  slice_max(gap, n = 1, with_ties = FALSE)
+```
+
+```{r}
+#| label: ksi-model
+#| include: false
+# ---- Second model: any ped/bike crash that killed or seriously injured someone ----
+ksi_fit <- glm(ksi_any ~ log1p(lag1_ksi) + log1p(lag1_pb) + log1p(lag1_all) +
+                 hin_mi + n_stops + pct_kids + pct_nocar,
+               family = binomial, data = train)
+
+test_data <- test_data %>%
+  mutate(p_ksi = predict(ksi_fit, newdata = test_data, type = "response"),
+         ksi_flag = rank(-p_ksi, ties.method = "first") <= 20)   # flag the 20 highest-risk schools
+
+ksi_roc <- roc(test_data$ksi_any, test_data$p_ksi, levels = c(0, 1), direction = "<", quiet = TRUE)
+ksi_auc <- as.numeric(auc(ksi_roc))
+ksi_sensitivity <- sum(test_data$ksi_flag & test_data$ksi_any == 1) / sum(test_data$ksi_any == 1)
+ksi_specificity <- sum(!test_data$ksi_flag & test_data$ksi_any == 0) / sum(test_data$ksi_any == 0)
+```
+
+```{r}
+#| label: product
+#| include: false
+# ---- Next year's list: refit on every year, forecast 2023-24 ----
+final_fit <- glm(main_formula, family = poisson, data = model_data)
+
+forecast <- forecast_data %>%
+  mutate(pred = predict(final_fit, newdata = forecast_data, type = "response")) %>%
+  arrange(desc(pred)) %>%
+  mutate(rank = row_number())
+
+picks <- forecast[pick_sites(forecast, forecast$pred), ]
+picks_nocap <- forecast %>% slice(1:5)
+rule_picks <- forecast[pick_sites(forecast, forecast$rule5), ]
+overlap_with_rule <- sum(picks$school_id %in% rule_picks$school_id)
+stopifnot(nrow(picks) == 5L, nrow(rule_picks) == 5L)
+
+# Pairs among the raw top five close enough to share streets
+d_top5 <- as.numeric(st_distance(schools[picks_nocap$school_id, ]))
+n_close <- sum(d_top5 > 0 & d_top5 < spacing_ft) / 2
+
+# ---- Today's camera sites (fines since 20 April 2026) in our ranking ----
+current_sites <- c("School of the Future", "Stetson", "KIPP North Phil", "Widener", "Sayre")
+current_rank <- tibble()
+for (s in current_sites) {
+  hit <- forecast %>% filter(str_detect(str_to_lower(school_name), str_to_lower(s))) %>% slice(1)
+  if (nrow(hit) == 0) {
+    current_rank <- bind_rows(current_rank, tibble(site = s, school_name = NA, rank = NA, pred = NA))
+  } else {
+    current_rank <- bind_rows(current_rank, tibble(site = s, school_name = hit$school_name,
+                                                   rank = hit$rank, pred = hit$pred))
+  }
+}
+
+# ---- The seven school zones the ordinance authorizes ----
+# Five may run at once (state law). Ranked by our forecast and by the five-year count.
+authorized <- tibble(
+  zone = c("Visitation B.V.M.", "Stetson Middle", "KIPP North Philadelphia", "Widener Memorial",
+           "Northeast High", "High School of the Future", "Sayre High"),
+  pattern = c("visitation", "stetson", "kipp north phil", "widener", "northeast high",
+              "school of the future", "sayre"),
+  segment = c("Lehigh Ave (B St to Kensington Ave)", "E Allegheny Ave (A to B St)",
+              "N 16th St (Cumberland to Huntingdon)", "W Olney Ave (N Broad to N 16th)",
+              "Cottman Ave (Algon to Glendale)", "W Girard Ave (N 39th to N 40th)",
+              "Walnut St (S 58th to S 59th)")
+)
+forecast <- forecast %>%
+  mutate(rule_rank = rank(-rule5, ties.method = "min"))
+zone_rank <- tibble()
+for (i in 1:nrow(authorized)) {
+  hit <- forecast %>%
+    filter(str_detect(str_to_lower(school_name), authorized$pattern[i])) %>%
+    slice_min(rank, n = 1, with_ties = FALSE)
+  if (nrow(hit) == 0) {
+    zone_rank <- bind_rows(zone_rank, tibble(zone = authorized$zone[i], segment = authorized$segment[i],
+                                             school_name = NA, rank = NA, rule_rank = NA,
+                                             pred = NA, rule5 = NA, lag1_y = NA))
+  } else {
+    zone_rank <- bind_rows(zone_rank, tibble(zone = authorized$zone[i], segment = authorized$segment[i],
+                                             school_name = hit$school_name, rank = hit$rank,
+                                             rule_rank = hit$rule_rank, pred = hit$pred,
+                                             rule5 = hit$rule5, lag1_y = hit$lag1_y))
+  }
+}
+zones_found <- sum(!is.na(zone_rank$rank))
+
+# ---- Income of the tracts around the picks ----
+income_picks <- median(picks$med_income)
+income_rule <- median(rule_picks$med_income)
+income_all <- median(schools$med_income)
+```
+
+```{r}
+#| label: text
+#| include: false
+roll_text <- paste0(
+  "Across ", roll_n, " rolling origins, the constrained forecast picks captured **",
+  num(mean(roll$model_top5), 1), "** reported school-window pedestrian/bicycle crashes per year, versus **",
+  num(mean(roll$rule5_top5), 1), "** for the constrained past-count proxy. The forecast won ",
+  roll_wins5, " years, tied ", roll_ties5, " and lost ", roll_n - roll_wins5 - roll_ties5, ". ",
+  "The secondary, unconstrained top-20 ranking won ", roll_wins20, " years and tied ", roll_ties20, "."
+)
+
+found <- current_rank %>% filter(!is.na(rank))
+not_found <- current_rank %>% filter(is.na(rank))
+current_text <- paste0(
+  "The cameras began issuing fines on 20 April 2026 at School of the Future, Stetson Middle School, ",
+  "KIPP North Philadelphia, Widener and Sayre High School. Among the ", nrow(forecast),
+  " schools in our ranking for ", sy_label(forecast_year), ", ",
+  if (nrow(found) > 0) paste0(paste0(found$school_name, " is no. ", found$rank, collapse = "; "), ". ") else "",
+  if (nrow(not_found) > 0) paste0("We could not match ", paste(not_found$site, collapse = ", "),
+                                  " to a school in our data. ") else "",
+  "These are historical ranks for context. They do not measure camera effectiveness or establish that current sites should move."
+)
+
+only_model <- setdiff(picks$school_name, rule_picks$school_name)
+only_rule <- setdiff(rule_picks$school_name, picks$school_name)
+disagree_text <- if (length(only_model) == 0) {
+  "This year the model and the rule pick the same five schools."
+} else {
+  paste0("The two lists differ on ", length(only_model), " school", if (length(only_model) > 1) "s" else "",
+         ". Only the model picks ", paste(only_model, collapse = "; "),
+         ". Only the rule picks ", paste(only_rule, collapse = "; "), ".")
+}
+
+moran_text <- if (moran$p.value < 0.05) {
+  paste0("Using each school's five nearest neighbours, Moran's I on the test-year errors is ",
+         num(moran$statistic, 3), " (permutation p = ", num(moran$p.value, 3),
+         "). The errors are clustered: schools close together tend to be wrong in the same direction. ",
+         "Spatial cross-validation shows where. The chosen model does worst in ", worst$planning_district,
+         ", where held-out schools averaged ", num(worst$mean_actual, 2), " crashes a year against ",
+         num(worst$mean_predicted, 2), " predicted.")
+} else {
+  paste0("Using each school's five nearest neighbours, Moran's I on the test-year errors is ",
+         num(moran$statistic, 3), " (permutation p = ", num(moran$p.value, 3),
+         "), so we find no clear clustering of errors in space.")
+}
+
+# Regression to the mean: last year's 10 worst schools, last year against this year.
+# Only school years not touched by COVID: 2017-18 to 2018-19, and 2021-22 to 2022-23.
+rtm <- model_data %>%
+  filter(sy %in% c(2018, 2022)) %>%
+  group_by(sy) %>%
+  slice_max(lag1_y, n = 10, with_ties = FALSE) %>%
+  summarize(last_year = mean(lag1_y), this_year = mean(y))
+
+rtm_last <- mean(rtm$last_year)
+rtm_this <- mean(rtm$this_year)
+
+# The same check for a five-year count, the way today's sites were chosen:
+# the ten schools with the highest five-year count before 2022-23, their yearly
+# average over those five years against 2022-23
+rule5_check <- panel %>%
+  arrange(school_id, sy) %>%
+  group_by(school_id) %>%
+  mutate(past5_avg = (lag(y, 1) + lag(y, 2) + lag(y, 3) + lag(y, 4) + lag(y, 5)) / 5) %>%
+  ungroup() %>%
+  filter(sy == test_year) %>%
+  arrange(desc(rule5), school_id) %>%
+  slice(1:10)
+rtm5_past <- mean(rule5_check$past5_avg)
+rtm5_next <- mean(rule5_check$y)
+rtm5_drop <- 1 - rtm5_next / rtm5_past
+
+rtm_text <- paste0(
+  "In two pre-pilot comparisons, the ten locations ranked highest by last-year school-window crashes averaged ",
+  num(rtm_last, 1), " crashes before selection and ", num(rtm_this, 1),
+  " in the following year. The five-year proxy's ten highest-ranked locations averaged ",
+  num(rtm5_past, 1), " such crashes per year over the prior five years and ", num(rtm5_next, 1),
+  " in ", sy_label(test_year), ". This illustrates why a before/after comparison can mislead; ",
+  "it does not isolate regression to the mean from other changes."
+)
+
+yardstick_text <- paste0(
+  "Pooled observed-to-forecast counts in the pre-pilot checks were ", pct(ratio_all),
+  " across all schools, ", pct(ratio_rule), " at the constrained past-count picks and ",
+  pct(ratio_model), " at the constrained forecast picks. These describe calibration on selected groups, not effects."
+)
+
+# Mean absolute error rewards predicting zero, because most school-years have no crash
+main_rmse <- rmse(test_data$y, test_data$pred)
+naive_rmse <- rmse(test_data$y, test_data$lag1_y)
+mae_text <- if (baseline_mae < main_mae) {
+  paste0("simply repeating last year's count has a lower MAE (", num(baseline_mae, 3), " against ",
+         num(main_mae, 3), "). Most school-years have no crash, and MAE rewards predicting zero: repeating last ",
+         "year is right at the many quiet schools and badly wrong at the few busy ones. On RMSE, which punishes ",
+         "those big misses, our model is clearly better (", num(main_rmse, 2), " against ", num(naive_rmse, 2), ").")
+} else {
+  paste0("our model's MAE is ", num(main_mae, 3), ", against ", num(baseline_mae, 3),
+         " for simply repeating last year's count.")
+}
+
+# Why the top school is on the list
+top_pick <- picks %>% slice(1)
+top_district <- names(which.max(table(picks_nocap$planning_district)))
+n_top_district <- max(table(picks_nocap$planning_district))
+top_pick_text <- paste0(
+  top_pick$school_name, " is the first eligible pick under the shared shortlist rule. The chosen model (",
+  main_name, ") ranks schools only by crash counts from the year before. Last year it had ",
+  num(top_pick$lag1_y), " school-window pedestrian/bicycle crash", if (top_pick$lag1_y == 1) "" else "es", ", ",
+  num(top_pick$lag1_pb), " pedestrian/bicycle crash", if (top_pick$lag1_pb == 1) "" else "es",
+  " at any hour and ", num(top_pick$lag1_all), " crashes of every kind within 400 m. ",
+  "The outcome can include commuters and does not identify pupils."
+)
+
+# Plain verdict on the backtest, for the summary
+forecast_verdict <- if (mean(roll$model_top5) > mean(roll$rule5_top5)) {
+  "captured more crashes than"
+} else if (mean(roll$model_top5) == mean(roll$rule5_top5)) {
+  "captured as many crashes as"
+} else {
+  "did not beat"
+}
+
+# How the model's top five compares with the five-year rule, over every test year
+rank_ratio <- mean(roll$model_top5) / mean(roll$rule5_top5)
+rank_verdict <- if (rank_ratio >= 1.1) {
+  "better than"
+} else if (rank_ratio >= 0.9) {
+  "about as well as"
+} else {
+  "less well than"
+}
+
+income_sentence <- if (income_picks < income_all) {
+  paste0("The tracts around our five picks have a median household income of $", num(income_picks),
+         ", against $", num(income_all), " across the tracts of all schools, so the same risk applies here.")
+} else {
+  paste0("The tracts around our five picks have a median household income of $", num(income_picks),
+         ", against $", num(income_all), " across the tracts of all schools, but the risk is worth watching.")
+}
+
+shares_text <- "Similar allocation shares do not establish that either method is equitable."
+
+gap_text <- if (income_gap$gap > 0.05) {
+  paste0("The largest gap is for the **", str_to_lower(income_gap$group), "** of schools by tract income: they had ",
+         pct(income_gap$share_of_crashes), " of the test-year crashes but only ",
+         pct(income_gap$share_of_model_top20), " of the model's top 20 (the five-year rule gave them ",
+         pct(income_gap$share_of_rule_top20), "). This is the group the yearly error check should watch.")
+} else {
+  "No income group's share of the top 20 falls more than five points below its share of crashes."
+}
+```
+
+## Executive summary
+
+**What changes.** Philadelphia's ordinance authorizes speed cameras in [seven school zones](https://phlcouncil.com/?p=116594), and state law lets only five run at once, as a trial through 31 December 2029. So in every period, two authorized zones go without a camera. We propose that the City choose those two by lottery among similar zones. The waiting zones then become a fair comparison group, and the City can judge the cameras against them instead of against each zone's own past.
+
+**Why the past misleads.** `r rtm_text` Zones are chosen because they had bad years, so their crashes would likely fall even without a camera. A comparison with zones that were equally eligible but waited their turn does not have that problem.
+
+**What we tested.** We also built a Poisson forecast of reported pedestrian and bicycle crashes within 400 m of every school during arrival and dismissal hours, using only crash counts from earlier years. Under the same one-per-district and 800 m rules, it `r forecast_verdict` a simple five-year count. On the held-out `r sy_label(test_year)` outcome its five picks captured **`r model_top5`** crashes against **`r rule_top5`** for the count. `r roll_text` These are small event counts. **So we do not ask the City to place cameras by our model.** For screening future candidate zones, the five-year count is the better tool, with the forecast as a cross-check.
+
+**What the City gets.**
+
+- **A rotation design** for the seven authorized zones: five active, two waiting by lottery, rotated each period, with activation dates and road changes recorded.
+- **Early outcomes that do not wait for crashes:** the share of vehicles over the enforcement threshold on each segment, then reported pedestrian/bicycle crashes and severe injuries over the full pilot.
+- **A screening rule** for zones beyond the seven: five-year crash counts with the same spacing rules, for the City to review before seeking any new authorization.
+- **A frozen forecast** each summer as a calibration check, not as a measure of camera effect.
+
+**Who pays.** Drivers who speed pay $100 fines, and evidence from Chicago shows camera tickets fall hardest on lower-income Black and Latino neighbourhoods. We recommend pairing each camera with a street redesign and publishing ticket counts by site. The [PPA's current list](https://philapark.org/speed-cameras/) names Northeast High School in place of KIPP North Philadelphia, which was in the [April 2026 launch roster](https://philapark.org/2026/02/ppa-to-launch-school-zone-speed-cameras-with-60-day-warning-period-to-begin-february-17th-full-enforcement-starts-april-20th/): the City already rotates zones, and a lottery would make that rotation produce evidence.
+
+## The decision
+
+| | |
+|---|---|
+| **Who decides** | The PPA, with the City's Office of Transportation and Infrastructure Systems (OTIS). |
+| **What is fixed** | Seven authorized school-zone segments ([Philadelphia Code § 12-3403(3)](https://codelibrary.amlegal.com/codes/philadelphia/latest/philadelphia_pa/0-0-0-286383)); at most five active at once; the pilot runs to 31 December 2029 ([state pilot law](https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.033.071.000..HTM)). |
+| **How it is decided today** | The [PPA chose](https://philapark.org/speed-cameras/) its zones from 2019–2023 crash and traffic data on serious injuries, pedestrian crashes and speeding. |
+| **What goes wrong** | Zones picked for bad years tend to improve anyway, so comparing them with their own past overstates what cameras do. |
+| **What our product changes** | Which two zones wait each period is decided by lottery among similar zones, so they form a comparison group. A five-year count screens any zones proposed beyond the seven. |
+
+The one-per-council-district and 800 m rules are project assumptions for screening, not legal restrictions. Before rotating a camera, check the actual segment, authorization, traffic and engineering requirements, and feasibility.
+
+## Data
+
+| Source | What we use it for |
+|---|---|
+| [Crash data, OpenDataPhilly](https://opendataphilly.org/datasets/crashes/) (PennDOT extracts 2016–2020, 2018–2022 and 2019–2023) | The outcome and the crash-history features |
+| [School facilities](https://opendataphilly.org/datasets/schools) | One row per open school location |
+| [Vision Zero High Injury Network, 2020 version](https://opendataphilly.org/datasets/vision-zero-high-injury-network/) | Miles of high-injury streets near each school |
+| [SEPTA transit stops](https://opendataphilly.org/datasets/septa-routes-stops-locations/) | Bus, trolley and rail stops near each school |
+| American Community Survey 2018–2022 (tidycensus) | Children, households without a car, income and race by tract |
+| [Planning districts](https://opendataphilly.org/datasets/planning-districts/) and [council districts (2024)](https://opendataphilly.org/datasets/city-council-districts/) | Spatial cross-validation and the per-district cap |
+
+**One record** in the crash data is one reported crash, with its date, hour, location, the number of pedestrians and cyclists involved and the number of people killed or seriously injured. **What is missing:** crashes that were never reported (near-misses and minor collisions above all), how many children actually walk past each school (no exposure measure), and the ages of the people hurt, because the file describes crashes, not people. We do not use school enrollment: the City notes that its enrollment figures are often out of date or unavailable.
+
+The headline models use only lagged crash counts. The [2020 High Injury Network](https://www.phila.gov/2025-11-25-city-of-philadelphia-releases-vision-zero-action-plan-2030/), [2018–2022 ACS released in December 2023](https://www.census.gov/data/developers/data-sets/acs-5year/2022.html) and transit snapshot appear only in retrospective model sensitivities or diagnostics. The historical exercise still uses the current school roster, later-released consolidated crash extracts and 2024 council boundaries. It cannot certify what data an analyst actually had on each historical forecast date.
+
+**A cleaning decision that shaped the project.** We did not establish comparable hour coverage in the newer extracts. We combine the 2016–2020, 2018–2022 and 2019–2023 extracts and keep each crash once by its crash record number. The older extracts cut field names to ten characters, so we rename them to match. A school year runs from September to August, and the data covers the school years `r sy_label(2016)` to `r sy_label(2022)` in full. `r sy_label(2016)` only supplies last year's counts, so the models use `r sy_label(min(years))` to `r sy_label(max(years))`.
+
+**Each crash counts once.** A crash is assigned to its nearest school, and only if it is within 400 m. Without this, a crash between two close schools would count for both.
+
+```{r}
+#| label: show-get-data
+#| ref.label: get-data
+#| eval: false
+#| echo: true
+#| code-summary: "Code: downloading the data"
+```
+
+```{r}
+#| label: show-clean
+#| ref.label: clean-crashes
+#| eval: false
+#| echo: true
+#| code-summary: "Code: cleaning the crash files"
+```
+
+```{r}
+#| label: cleaning-log
+cleaning_log <- tibble(
+  Step = c("Crashes in the 2016–2020 file", "Crashes in the 2018–2022 file", "Crashes in the 2019–2023 file",
+           "Unique crashes after removing duplicates", "Crashes with a location",
+           "Pedestrian or bike crashes", "Pedestrian or bike crashes with a known hour",
+           "School-hour pedestrian or bike crashes", "School-hour crashes within 400 m of a school",
+           "Open school locations"),
+  Count = c(nrow(crash_list$c16), nrow(crash_list$c18), nrow(crash_list$c19),
+            nrow(crashes_all), nrow(crashes),
+            sum(crashes$ped_bike), sum(crashes$ped_bike & crashes$hour_of_day %in% 0:23),
+            sum(crashes$school_hour), sum(near_crashes$school_hour),
+            nrow(schools))
+)
+kable(cleaning_log %>% mutate(Count = num(Count)), align = c("l", "r"))
+```
+
+## Exploratory analysis
+
+In school months, weekday pedestrian and bike crashes rise at 7–8 am and again around 3 pm, when schools let out. We use these hours for the outcome: 7–9 am and 2–4 pm.
+
+```{r}
+#| label: fig-hours
+#| fig-cap: "Weekday pedestrian and bike crashes by hour, per month of the season."
+#| fig-width: 9
+#| fig-height: 5.5
+hours <- crashes %>%
+  st_drop_geometry() %>%
+  filter(ped_bike, weekday, hour_of_day %in% 0:23) %>%
+  mutate(season = if_else(crash_month %in% c(7, 8), "Summer (Jul–Aug)", "School months (Sep–Jun)"),
+         months_in_season = if_else(crash_month %in% c(7, 8), 2, 10)) %>%
+  group_by(season, hour_of_day) %>%
+  summarize(crashes = n(), .groups = "drop") %>%
+  left_join(crashes %>% st_drop_geometry() %>%
+    filter(crash_month %in% 1:12) %>%
+    mutate(season = if_else(crash_month %in% c(7, 8), "Summer (Jul–Aug)", "School months (Sep–Jun)")) %>%
+    distinct(season, crash_year, crash_month) %>% count(season, name = "observed_months"), by = "season") %>%
+  mutate(per_month = crashes / observed_months)
+
+ggplot(hours, aes(x = hour_of_day, y = per_month, color = season)) +
+  geom_line(linewidth = 1) +
+  annotate("rect", xmin = 6.5, xmax = 8.5, ymin = -Inf, ymax = Inf, alpha = 0.1) +
+  annotate("rect", xmin = 13.5, xmax = 15.5, ymin = -Inf, ymax = Inf, alpha = 0.1) +
+  scale_x_continuous(breaks = seq(0, 23, 3)) +
+  labs(x = "Hour of day", y = "Crashes (per month of the season)", color = NULL,
+       caption = "Shaded: the school hours in our outcome") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: fig-years
+#| fig-cap: "Pedestrian and bike crashes by school year."
+#| fig-width: 9
+#| fig-height: 5
+crashes %>%
+  st_drop_geometry() %>%
+  filter(ped_bike, sy %in% 2016:2022) %>%
+  count(sy) %>%
+  ggplot(aes(x = sy_label(sy), y = n)) +
+  geom_col(fill = "#3182bd") +
+  labs(x = "School year", y = "Pedestrian and bike crashes",
+       caption = "2019–20 and 2020–21 were disrupted by COVID") +
+  theme_minimal()
+```
+
+```{r}
+#| label: fig-outcome
+#| fig-cap: "Distribution of the outcome: school-hour pedestrian and bike crashes per school per year."
+#| fig-width: 9
+#| fig-height: 5
+ggplot(model_data, aes(x = y)) +
+  geom_histogram(binwidth = 1, fill = "darkred") +
+  labs(x = "School-hour ped/bike crashes within 400 m", y = "School-years") +
+  theme_minimal()
+```
+
+```{r}
+#| label: fig-map-crashes
+#| fig-cap: "School-hour pedestrian and bike crashes and school locations."
+#| fig-width: 8
+#| fig-height: 8
+ggplot() +
+  geom_sf(data = planning, fill = "grey97", color = "grey80") +
+  geom_sf(data = filter(crashes, school_hour), color = "darkred", size = 0.4, alpha = 0.4) +
+  geom_sf(data = schools, color = "black", size = 0.6) +
+  labs(title = "School-hour ped/bike crashes (red) and schools (black)") +
+  theme_void()
+```
+
+`r pct(share_zero)` of school-years had no school-hour pedestrian or bike crash within 400 m. That is why we model a count with Poisson regression and judge it mainly on how well it ranks schools, since the decision is a ranking.
+
+## Outcome and unit
+
+- **Unit:** one school location per school year, counting crashes within 400 m (about 1,312 ft) of the school. This matches the decision, because cameras go to schools.
+- **Outcome:** the number of crashes involving a pedestrian or cyclist, assigned to that school, on weekdays from 7–9 am or 2–4 pm, from September to June.
+- **What it measures:** reported crashes at the times children travel, not danger itself. It misses near-misses and unreported crashes, and it says nothing about how many children walk. It also counts every pedestrian and bike crash, not only those caused by speeding, which is what a camera prevents (see [Limitations](#limitations-and-safeguards)).
+- **Why Poisson:** the outcome is a count of rare events, so we use Poisson regression with temporal lags.
+
+```{r}
+#| label: show-panel
+#| ref.label: panel
+#| eval: false
+#| echo: true
+#| code-summary: "Code: building the school-by-year panel"
+```
+
+## Predictors
+
+| Predictor | What we think it captures | How we measure it | Models |
+|---|---|---|---|
+| Last year's school-hour crashes | Persistent risk at that school | Outcome in year *t*−1, log(1 + x) | A–F |
+| Last year's ped/bike crashes, all hours | Pedestrian risk on the surrounding streets | Count assigned to the school, *t*−1, log(1 + x) | B–F |
+| Last year's crashes of all kinds | Traffic volume and conflict | Count assigned to the school, *t*−1, log(1 + x) | B–F |
+| Neighbouring schools' crashes | Risk spilling over from nearby areas | Mean of last year's ped/bike crashes at the 5 nearest schools, log(1 + x) | C–F |
+| High Injury Network miles | Dangerous arterials next to the school | Length of the 2020 network inside the 400 m buffer | D–F (retrospective) |
+| SEPTA stops | People crossing to and from buses and trolleys | Stops inside the buffer | D–F (retrospective) |
+| Share of residents under 18 | Number of children around | ACS tract of the school | E–F (retrospective) |
+| Share of households without a car | People who walk | ACS tract of the school | E–F (retrospective) |
+| Planning district | Area differences not captured above | Fixed effect | F (retrospective) |
+| Pandemic disruption | Explains why some historical results may differ | Reported by year; not supplied as a predictor | None |
+
+Only A–C can be chosen, because only lagged crash counts would have been known when each forecast was made.
+
+Income and race are not used to select sites. The richer models are retrospective only; demographic variables are also used to describe subgroup errors, not infer who receives tickets.
+
+```{r}
+#| label: show-features
+#| ref.label: schools-features
+#| eval: false
+#| echo: true
+#| code-summary: "Code: school features"
+```
+
+```{r}
+#| label: fig-map-context
+#| fig-cap: "High Injury Network, SEPTA stops and schools."
+#| fig-width: 8
+#| fig-height: 8
+ggplot() +
+  geom_sf(data = planning, fill = "grey97", color = "grey80") +
+  geom_sf(data = stops, color = "#9ecae1", size = 0.2) +
+  geom_sf(data = hin, color = "#e6550d", linewidth = 0.5) +
+  geom_sf(data = schools, color = "black", size = 0.6) +
+  labs(title = "High Injury Network (orange), SEPTA stops (blue) and schools (black)") +
+  theme_void()
+```
+
+## Models we tried
+
+We evaluated three Poisson specifications using earlier crash counts only (A–C) and three richer retrospective sensitivities (D–F). Among A–C, we chose the specification that captured the most crashes at five feasible sites in `r sy_label(val_year)`, breaking ties by lower citywide MAE. We then refit it on all prior years and evaluated it on the separate `r sy_label(test_year)` outcomes. We show unconstrained top 20 as a secondary descriptive ranking, not as a deployment design. The best observed unconstrained ranking is an upper bound, not a feasible policy.
+
+```{r}
+#| label: show-models
+#| ref.label: models
+#| eval: false
+#| echo: true
+#| code-summary: "Code: the models and the validation year"
+```
+
+```{r}
+#| label: validation-table
+validation_table %>%
+  transmute(Model = model, MAE = if_else(is.na(MAE), "–", num(MAE, 3)),
+            `Crashes at 5 constrained picks` = top5, `Crashes at top 20` = top20) %>%
+  kable(align = c("l", "r", "r", "r"),
+        caption = paste("Validation year", sy_label(val_year)))
+```
+
+The chosen model is **`r main_name`**. We then refitted every model on all the years before `r sy_label(test_year)` and scored each one once on that year.
+
+```{r}
+#| label: show-test
+#| ref.label: test-year
+#| eval: false
+#| echo: true
+#| code-summary: "Code: the test year"
+```
+
+```{r}
+#| label: model-table
+model_table %>%
+  transmute(Model = model,
+            MAE = if_else(is.na(MAE), "–", num(MAE, 2)),
+            RMSE = if_else(is.na(RMSE), "–", num(RMSE, 2)),
+            AIC = if_else(is.na(AIC), "–", num(AIC, 0)),
+            `Crashes at 5 constrained picks` = top5, `% of raw ceiling (5)` = pct(pct_of_best_top5),
+            `Crashes at top 20` = top20, `% of best possible (top 20)` = pct(pct_of_best_top20)) %>%
+  kable(align = c("l", rep("r", 7)), caption = paste("Test year", sy_label(test_year)))
+```
+
+```{r}
+#| label: fig-models
+#| fig-cap: "Crashes captured at the five constrained picks and the raw top 20 in the test year."
+#| fig-width: 9
+#| fig-height: 6
+model_table %>%
+  select(model, `Constrained five` = top5, `Unconstrained top 20` = top20) %>%
+  pivot_longer(c(`Constrained five`, `Unconstrained top 20`), names_to = "cutoff", values_to = "crashes") %>%
+  mutate(cutoff = factor(cutoff, levels = c("Constrained five", "Unconstrained top 20"))) %>%
+  ggplot(aes(x = crashes, y = fct_rev(model), fill = model == main_name)) +
+  geom_col() +
+  facet_wrap(~cutoff, scales = "free_x") +
+  scale_fill_manual(values = c(`TRUE` = "#de2d26", `FALSE` = "grey70"), guide = "none") +
+  labs(x = "School-hour ped/bike crashes at the top-ranked schools", y = NULL,
+       caption = "Red: the chosen model") +
+  theme_minimal()
+```
+
+On `r sy_label(test_year)`: `r mae_text` The five feasible forecast picks captured `r model_top5` observed crashes versus `r rule_top5` for the five feasible past-count picks. The unconstrained top 20 captured `r model_top20` versus `r rule_top20`.
+
+### Rolling checks
+
+For 2019–20, use the simple prespecified A model. For later origins, choose A–C on the immediately preceding school year and refit using all earlier years. The five-year rule uses up to five available school years, with no pre-2016 data. We apply identical geographic constraints to both top-five policies at every origin. These checks reuse a fixed school roster and council map and include the pandemic; they are not four independent prospective trials.
+
+`r roll_text`
+
+```{r}
+#| label: show-rolling
+#| ref.label: rolling
+#| eval: false
+#| echo: true
+#| code-summary: "Code: the rolling test"
+```
+
+```{r}
+#| label: rolling-table
+roll %>%
+  transmute(`Test year` = sy_label(sy), Model = model, MAE = num(MAE, 3),
+            `Model, top 5` = model_top5, `5-yr rule, top 5` = rule5_top5,
+            `2-yr rule, top 5` = rule2_top5, `Best, top 5` = best5,
+            `Model, top 20` = model_top20, `5-yr rule, top 20` = rule5_top20, `Best, top 20` = best20) %>%
+  kable(align = c("l", "l", rep("r", 8)),
+        caption = "Crashes captured at the top-ranked schools, one test year at a time")
+```
+
+### Reading the coefficients
+
+The model's Pearson dispersion is `r num(overdispersion, 2)`. A value well above 1 means the Poisson standard errors are too small, so the p-values below are too optimistic. That is one reason we judge the model on how well it ranks schools in years it has not seen, not on statistical significance. A rate ratio above 1 means more of that predictor goes with more crashes.
+
+```{r}
+#| label: coefficients
+coef_table %>%
+  mutate(estimate = num(estimate, 3), rate_ratio = num(rate_ratio, 3),
+         std_error = num(std_error, 3), p_value = num(p_value, 3)) %>%
+  kable(col.names = c("Term", "Estimate", "Rate ratio", "Std. error", "p-value"),
+        align = c("l", rep("r", 4)))
+```
+
+```{r}
+#| label: fig-coef
+#| fig-cap: "Rate ratios of the chosen model with 95% intervals."
+#| fig-width: 9
+#| fig-height: 5
+coef_table %>%
+  filter(term != "(Intercept)") %>%
+  mutate(low = exp(estimate - 1.96 * std_error), high = exp(estimate + 1.96 * std_error)) %>%
+  ggplot(aes(x = rate_ratio, y = term)) +
+  geom_vline(xintercept = 1, linetype = "dashed", color = "grey50") +
+  geom_pointrange(aes(xmin = low, xmax = high)) +
+  scale_x_log10() +
+  labs(x = "Rate ratio (log scale)", y = NULL) +
+  theme_minimal()
+```
+
+## Validation
+
+```{r}
+#| label: fig-pred-actual
+#| fig-cap: "Predicted against actual school-hour crashes in the test year."
+#| fig-width: 9
+#| fig-height: 5.5
+ggplot(test_data, aes(x = pred, y = y)) +
+  geom_jitter(width = 0, height = 0.15, alpha = 0.4) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "red") +
+  labs(x = "Predicted crashes", y = "Actual crashes (jittered)") +
+  theme_minimal()
+```
+
+**Spatial cross-validation.** We hold out one planning district at a time and use the other districts from the same panel years. This is a spatial diagnostic conditional on prior crash observations, not another out-of-time test.
+
+```{r}
+#| label: show-cv
+#| ref.label: spatial-cv
+#| eval: false
+#| echo: true
+#| code-summary: "Code: spatial cross-validation and Moran's I"
+```
+
+```{r}
+#| label: spatial-cv-table
+cv_summary %>%
+  mutate(mean_MAE = num(mean_MAE, 2), worst_MAE = num(worst_MAE, 2)) %>%
+  kable(col.names = c("Model", "Mean MAE across districts", "Worst MAE", "Worst district"),
+        align = c("l", "r", "r", "l"))
+```
+
+```{r}
+#| label: fig-cv
+#| fig-cap: "Leave-one-district-out cross-validation for the chosen model."
+#| fig-width: 9
+#| fig-height: 6
+ggplot(cv_main, aes(x = MAE, y = reorder(planning_district, MAE))) +
+  geom_col(fill = "#3182bd") +
+  labs(x = "MAE when the district is held out", y = NULL) +
+  theme_minimal()
+```
+
+**Moran's I on the errors.** `r moran_text`
+
+```{r}
+#| label: fig-map-errors
+#| fig-cap: "Where the model misses in the test year."
+#| fig-width: 8
+#| fig-height: 8
+schools %>%
+  left_join(select(test_data, school_id, error), by = "school_id") %>%
+  ggplot() +
+  geom_sf(data = planning, fill = "grey97", color = "grey80") +
+  geom_sf(aes(color = error), size = 1.2) +
+  scale_color_gradient2(low = "#2166ac", mid = "grey85", high = "#b2182b") +
+  labs(title = "Predicted minus actual, test year",
+       color = "Error\n(red = over,\nblue = under)") +
+  theme_void()
+```
+
+## Who wins, who loses
+
+Before the City buys any tool that decides where enforcement goes, it should know three things: who benefits, who pays, and who is hurt when the tool is wrong.
+
+```{r}
+#| label: show-fairness
+#| ref.label: fairness
+#| eval: false
+#| echo: true
+#| code-summary: "Code: errors by income and race"
+```
+
+```{r}
+#| label: fairness-table
+bind_rows(fair_income, fair_race) %>%
+  transmute(Group = group, Schools = schools,
+            `Share of crashes` = pct(share_of_crashes),
+            `Share of model's top 20` = pct(share_of_model_top20),
+            `Share of rule's top 20` = pct(share_of_rule_top20),
+            MAE = num(MAE, 2), `Mean error (pred − actual)` = num(mean_error, 2)) %>%
+  kable(align = c("l", rep("r", 6)))
+```
+
+A negative mean error means the model **under-predicts** observed crashes for that group on average. Whether that changes camera placement depends on the ranking and the constraints. Top-20 shares describe the raw ranking, not necessarily distribution under the five-site policy. A gap is a prompt for review, not a finding of unfairness or ticket burden. `r gap_text``r shares_text`
+
+```{r}
+#| label: fig-fair
+#| fig-cap: "Share of crashes against share of top-20 sites, by tract income and race."
+#| fig-width: 9
+#| fig-height: 6
+bind_rows(fair_income, fair_race) %>%
+  select(group, `Share of crashes` = share_of_crashes,
+         `Share of model's top 20` = share_of_model_top20,
+         `Share of rule's top 20` = share_of_rule_top20) %>%
+  pivot_longer(-group, names_to = "measure", values_to = "share") %>%
+  ggplot(aes(x = share, y = group, fill = measure)) +
+  geom_col(position = "dodge") +
+  scale_x_continuous(labels = scales::percent) +
+  labs(x = NULL, y = NULL, fill = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+- **Who benefits:** children and families walking to the schools that get cameras.
+- **Who pays:** drivers who speed through those zones. [Driving 11 mph or more over the school-zone limit carries a $100 fine](https://www.inquirer.com/transportation/speed-enforcement-cameras-philadelphia-school-zones-ppa-20260212.html), and the money stays in the City for traffic-safety projects. Who those drivers are is the subject of the next section.
+- **Who is hurt when we are wrong:** under the rotation, the two waiting zones go without a camera for that period, which is why the lottery is limited to similar zones and every zone gets its turn. A screening miss leaves a dangerous school off the list of candidate zones. The tables above show whether screening errors fall more on some neighbourhoods than others.
+
+### Who pays the fines
+
+A speed camera's costs are not paid only by speeders. In Chicago, a [University of Illinois Chicago study](https://www.chicago.gov/content/dam/city/depts/cdot/Red%20Light%20Cameras/2022/Sutton+Tilahun_CDOT-Cameras-FinalReport.pdf) found that the cameras were not concentrated in Black, Latino or low-income neighbourhoods, yet [the cameras in those neighbourhoods issued a disproportionate share of tickets](https://chi.streetsblog.org/2022/01/11/uic-study-speed-cams-save-lives-but-drivers-in-poc-communities-get-more-tickets/). [ProPublica found](https://www.propublica.org/article/chicago-speed-cameras-safety-racial-disparities) that households in Black and Latino ZIP codes received camera tickets at about twice the rate of those in white ZIP codes. Both point to [road design](https://usa.streetsblog.org/2022/01/18/analysis-when-speed-cameras-are-racist/): wide, highway-style streets invite speeding, and cameras on them generate tickets. Chicago responded with a 50% ticket discount for low-income residents.
+
+**What this means here.** The headline model uses only earlier crash counts. The estimates below describe the tracts around the selected sites, not the people driving past them. The tracts around our five picks have a median household income of $`r num(income_picks)`, against $`r num(income_all)` across the tracts of all schools and $`r num(income_rule)` around the past-count rule's picks. We cannot see who receives the tickets: drivers who pass a school do not necessarily live near it. This is a risk to watch, not a finding.
+
+**Options for the City.** These are choices for the PPA and OTIS, not conditions of our product:
+
+- Pair every camera with a street redesign (a raised crosswalk, a road diet), so that a site stops generating tickets once the street itself slows drivers down.
+- Spend a share of the fine revenue on safety work in the same school zones.
+- Consider a reduced fine for low-income drivers, as Chicago did. In Pennsylvania this may require action by the state.
+- Publish ticket counts by camera site each year, so that the burden can be checked against the safety gain.
+
+## Screening: the seven zones and a historical shortlist
+
+The table is a hypothetical shortlist for `r sy_label(forecast_year)`, using 2024 council geography retrospectively. It is not a deployable or legally screened list. Before using more recent crash years, verify valid hour coverage, including alternative time fields where available, against overlapping records.
+
+```{r}
+#| label: show-product
+#| ref.label: product
+#| eval: false
+#| echo: true
+#| code-summary: "Code: picking the five sites"
+```
+
+```{r}
+#| label: picks-table
+picks %>%
+  transmute(Rank = row_number(), School = school_name, `Planning district` = planning_district,
+            `Council district` = council_district,
+            `Forecast crashes` = num(pred, 1), `Last year's crashes` = lag1_y) %>%
+  kable(align = c("r", "l", "l", "l", "r", "r"))
+```
+
+```{r}
+#| label: fig-map-picks
+#| fig-cap: "Illustrative shortlist, with council districts; legal eligibility is not screened."
+#| fig-width: 8
+#| fig-height: 8
+pick_points <- schools %>% filter(school_id %in% picks$school_id)
+
+ggplot() +
+  geom_sf(data = council, fill = "grey97", color = "grey60") +
+  geom_sf(data = schools, color = "grey60", size = 0.4) +
+  geom_sf(data = pick_points, color = "#de2d26", size = 3) +
+  geom_sf_text(data = pick_points, aes(label = school_name), size = 3, nudge_y = 2500) +
+  labs(title = paste("Illustrative screening shortlist,", sy_label(forecast_year))) +
+  theme_void()
+```
+
+**Why this school is first.** `r top_pick_text`
+
+The constrained past-count proxy would have chosen: `r paste(rule_picks$school_name, collapse = "; ")`. `r disagree_text` Both lists follow the same district and spacing rules; differences reflect their scoring and how the constraints interact with it.
+
+**The seven authorized zones in both rankings.** Ranks are among all `r nrow(forecast)` schools for `r sy_label(forecast_year)`, before the council-district cap and the spacing rule. Five of these zones can run at once; the table shows how the forecast and the five-year count would order them.
+
+```{r}
+#| label: authorized-zones
+zone_rank %>%
+  arrange(rule_rank) %>%
+  transmute(`Authorized zone` = zone, Segment = segment,
+            `Matched school` = if_else(is.na(school_name), "not found", school_name),
+            `Five-year count rank` = if_else(is.na(rule_rank), "–", as.character(rule_rank)),
+            `Forecast rank` = if_else(is.na(rank), "–", as.character(rank)),
+            `Five-year ped/bike count` = if_else(is.na(rule5), "–", num(rule5)),
+            `Forecast crashes` = if_else(is.na(pred), "–", num(pred, 1))) %>%
+  kable(align = c("l", "l", "l", "r", "r", "r", "r"))
+```
+
+`r zones_found` of the 7 zones matched a school in our data. A zone with an unmatched school is shown with dashes rather than guessed.
+
+**April 2026 launch sites in our ranking.** Ranks are before the council-district cap and the spacing rule.
+
+```{r}
+#| label: current-sites
+current_rank %>%
+  transmute(`Camera site` = site,
+            `Matched school` = if_else(is.na(school_name), "not found", school_name),
+            `Rank in our forecast` = if_else(is.na(rank), "–", paste0(rank, " of ", nrow(forecast))),
+            `Forecast crashes` = if_else(is.na(pred), "–", num(pred, 1))) %>%
+  kable(align = c("l", "l", "r", "r"))
+```
+
+## Evaluating whether the cameras work
+
+`r rtm_text` Freeze each summer's forecasts before assignment. Compare observed versus expected counts as a **calibration check**, not as the camera effect.
+
+For a prospective evaluation, define the eligible street segments and operating hours first. With seven authorized zones and five cameras, two zones wait in every period. Subject to City approval and feasibility, choose the waiting zones by lottery among similarly ranked zones, rotate each period so every zone takes turns, and randomly phase in cameras among similarly ranked eligible sites. Compare sites assigned to early activation with sites scheduled to activate later, using the same calendar window and outcome definitions. Record activation dates, hours, road changes and possible spillover. If random assignment is not feasible, compare with similar untreated segments and check pre-treatment trends; describe the remaining risk of confounding. If cameras and street redesigns are introduced together, the comparison estimates their combined effect unless the design separates them.
+
+Track the fraction of vehicles above the threshold on the actual segments as a more frequent early outcome, plus speeds, reported pedestrian/bicycle crashes and severe injury over a longer window. Report uncertainty at the site level and treat small crash counts as potentially inconclusive. Do not feed crash counts already affected by cameras back into a purported no-camera forecast without addressing the treatment history; setting a camera indicator to zero does not remove that effect from lagged counts.
+
+### Pre-pilot forecast calibration
+
+`r yardstick_text`
+
+```{r}
+#| label: yardstick-table
+yardstick %>%
+  transmute(Schools = group, `Forecast crashes` = num(forecast, 1), `Actual crashes` = num(actual),
+            `Actual as a share of forecast` = pct(ratio)) %>%
+  kable(align = c("l", "r", "r", "r"))
+```
+
+## A second model: any serious crash near the school
+
+We also fit a logistic regression for whether any pedestrian or bike crash that killed or seriously injured someone (KSI) is assigned to a school during the school year, at any hour. On `r sy_label(test_year)` its retrospective AUC is `r num(ksi_auc, 2)`. The diagnostic uses later-vintage contextual features and is not an as-of-time forecast. If we flag the 20 highest-risk schools, sensitivity is `r pct(ksi_sensitivity)` and specificity is `r pct(ksi_specificity)`. These crashes are rare, so we use this model only as a check on the main ranking.
+
+```{r}
+#| label: show-ksi
+#| ref.label: ksi-model
+#| eval: false
+#| echo: true
+#| code-summary: "Code: the serious-crash model"
+```
+
+```{r}
+#| label: fig-roc
+#| fig-cap: "ROC curve of the serious-crash model, test year."
+#| fig-width: 6
+#| fig-height: 5
+ggroc(ksi_roc, legacy.axes = TRUE) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "grey50") +
+  labs(x = "1 − specificity", y = "Sensitivity") +
+  theme_minimal()
+```
+
+## Limitations and safeguards
+
+**Limitations**
+
+- **The list is a demonstration.** The verified analysis inputs end in 2023, so the `r sy_label(forecast_year)` shortlist is historical. Verify quantity and comparability of usable crash-hour values in later extracts before extending it.
+- **Crashes are not speeding.** Cameras prevent speeding, but our outcome counts every pedestrian and bike crash at school times. Limiting the outcome to speeding-related crashes, or weighting by severity, would tie it more closely to what the cameras do. The oldest extract has no speeding flag, so we did not test this.
+- **Not all school-hour crashes involve students.** Around Center City schools in particular, crashes at 7–9 am and 2–4 pm include commuters. The crash file records no ages, so we cannot separate them.
+- **The hours window.** In school months, the gap over summer opens at 3 pm, not 2 pm. A 3–5 pm window may fit dismissal better; we did not test it.
+- **Reported crashes** miss near-misses, and under-reporting may differ between neighbourhoods.
+- **No exposure measure.** We have no count of children walking, so a busy school and a quiet school with the same crashes look alike.
+- **School locations** are today's for every year, so schools that opened or closed in the period are misplaced.
+- **Buffer size.** We used 400 m throughout and did not check whether the ranking holds with a larger buffer, such as 600 m.
+- **Overdispersion.** If the Pearson dispersion is well above 1, the p-values are too optimistic. A quasi-Poisson fit would widen the intervals without changing the predictions or the ranking.
+- **COVID.** 2019–20 and 2020–21 were disrupted. The eligible models do not adjust for them, so they weaken the lags and the rolling checks for those years.
+- **Cameras will change the data.** From 2026, crashes at camera schools reflect the cameras. See [Evaluating whether the cameras work](#evaluating-whether-the-cameras-work).
+- **The evidence on fines comes from Chicago.** We cannot see who receives tickets in Philadelphia.
+
+**Safeguards we recommend**
+
+- No more than one camera per council district among the five, and at least 800 m between any two sites, as a screening proxy for separating sites; verify actual enforcement segments. Without the spacing rule, `r num(n_close)` pairs among the raw top five were close enough to share streets.
+- Choose the two waiting zones by lottery among similar zones, rotate them each period, and record every activation date, so the rotation produces a comparison group.
+- Track camera exposure and avoid using post-treatment counts as untreated risk indicators.
+- Pair every camera site with an engineering fix, such as a raised crosswalk or a road diet, so the solution is not enforcement alone.
+- Spend a share of fine revenue in the same school zones, consider a reduced fine for low-income drivers, and publish ticket counts by site.
+- Audit crash-hour coverage and publish the screening methodology before a seasonal rerun.
+- Check the screening error tables every year, and review the candidate list if a group is consistently under-ranked.
+
+```{r}
+#| label: save-results
+#| include: false
+# The slides (final_slides.qmd) read these results, so they always match this report
+saveRDS(list(
+  roll = roll, roll_n = roll_n, rank_verdict = rank_verdict,
+  rtm = rtm, rtm_last = rtm_last, rtm_this = rtm_this,
+  rtm5_past = rtm5_past, rtm5_next = rtm5_next, rtm5_drop = rtm5_drop,
+  yardstick = yardstick, ratio_all = ratio_all, ratio_rule = ratio_rule, ratio_model = ratio_model,
+  main_mae = main_mae, baseline_mae = baseline_mae, main_rmse = main_rmse, naive_rmse = naive_rmse,
+  top_pick = top_pick$school_name, top_pick_lag1 = top_pick$lag1_y,
+  top_district = top_district, n_top_district = n_top_district,
+  model_top5 = model_top5, rule_top5 = rule_top5, best5 = best5,
+  model_top20 = model_top20, rule_top20 = rule_top20,
+  test_year = test_year, forecast_year = forecast_year, main_name = main_name,
+  hours = hours, coef_table = coef_table,
+  picks = picks, rule_picks = rule_picks, n_close = n_close, n_forecast = nrow(forecast),
+  current_rank = current_rank, zone_rank = zone_rank, zones_found = zones_found,
+  forecast_verdict = forecast_verdict, roll_wins5 = roll_wins5, roll_ties5 = roll_ties5,
+  income_picks = income_picks, income_all = income_all, income_rule = income_rule,
+  fair_income = fair_income, fair_race = fair_race,
+  moran_p = moran$p.value, ksi_auc = ksi_auc,
+  n_crashes = nrow(crashes_all), n_school_hour = sum(near_crashes$school_hour), n_schools = nrow(schools),
+  schools = select(schools, school_id, school_name, council_district),
+  council = select(council, district)
+), file.path(cache_dir, "results.rds"))
+```
+
+## Team contributions
+
+| Member | Contribution |
+|---|---|
+| Frederick Abalo | Data and outcome: crash files, cleaning, school locations and the school-hour outcome. |
+| Leo Leung | Features and models: High Injury Network, SEPTA stops, census variables and Poisson models A to F. |
+| Yogi Patnaik | Validation and fairness: validation and test years, cross-validation by district, Moran's I, and errors by income and race. |
+| Emmanuel Sampson | Project lead: maps and charts, five-site rule, write-up, report and deck. |
