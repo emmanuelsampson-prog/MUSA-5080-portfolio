@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Emmanuel A. Sampson">
+<meta name="dcterms.date" content="2026-11-25">
+
+<title>MUSA 5080 · Week 12: Space-Time Prediction – Emmanuel Sampson | Spatial Analytics Portfolio</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-2c169b83e1fc2996b25bcc8774810429.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">Emmanuel Sampson</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../weekly-notes/index.html"> 
+<span class="menu-text">Weekly Notes</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../assignments/index.html"> 
+<span class="menu-text">Assignments</span></a>
+  </li>  
+  <li class="nav-item compact">
+    <a class="nav-link" href="../about.html#lets-connect"> 
+<span class="menu-text">Contact</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/emmanuelsampson-prog/MUSA-5080-portfolio"> <i class="bi bi-github" role="img" aria-label="GitHub repository">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#key-takeaways" id="toc-key-takeaways" class="nav-link active" data-scroll-target="#key-takeaways"><span class="header-section-number">1</span> Key takeaways</a></li>
+  <li><a href="#opening-scenario-forecasting-by-intuition" id="toc-opening-scenario-forecasting-by-intuition" class="nav-link" data-scroll-target="#opening-scenario-forecasting-by-intuition"><span class="header-section-number">2</span> Opening scenario: forecasting by intuition</a></li>
+  <li><a href="#every-row-is-a-place-at-an-hour" id="toc-every-row-is-a-place-at-an-hour" class="nav-link" data-scroll-target="#every-row-is-a-place-at-an-hour"><span class="header-section-number">3</span> Every row is a place at an hour</a>
+  <ul class="collapse">
+  <li><a href="#from-cross-section-to-panel" id="toc-from-cross-section-to-panel" class="nav-link" data-scroll-target="#from-cross-section-to-panel"><span class="header-section-number">3.1</span> From cross-section to panel</a></li>
+  <li><a href="#the-rows-that-dont-exist" id="toc-the-rows-that-dont-exist" class="nav-link" data-scroll-target="#the-rows-that-dont-exist"><span class="header-section-number">3.2</span> The rows that don’t exist</a></li>
+  <li><a href="#why-the-zeros-have-to-exist" id="toc-why-the-zeros-have-to-exist" class="nav-link" data-scroll-target="#why-the-zeros-have-to-exist"><span class="header-section-number">3.3</span> Why the zeros have to exist</a></li>
+  </ul></li>
+  <li><a href="#you-can-only-use-what-youd-know" id="toc-you-can-only-use-what-youd-know" class="nav-link" data-scroll-target="#you-can-only-use-what-youd-know"><span class="header-section-number">4</span> You can only use what you’d know</a>
+  <ul class="collapse">
+  <li><a href="#temporal-lags" id="toc-temporal-lags" class="nav-link" data-scroll-target="#temporal-lags"><span class="header-section-number">4.1</span> Temporal lags</a></li>
+  <li><a href="#the-forecast-horizon" id="toc-the-forecast-horizon" class="nav-link" data-scroll-target="#the-forecast-horizon"><span class="header-section-number">4.2</span> The forecast horizon</a></li>
+  <li><a href="#train-on-the-past-test-on-the-future" id="toc-train-on-the-past-test-on-the-future" class="nav-link" data-scroll-target="#train-on-the-past-test-on-the-future"><span class="header-section-number">4.3</span> Train on the past, test on the future</a></li>
+  </ul></li>
+  <li><a href="#poisson-again" id="toc-poisson-again" class="nav-link" data-scroll-target="#poisson-again"><span class="header-section-number">5</span> Poisson, again</a>
+  <ul class="collapse">
+  <li><a href="#why-not-ols" id="toc-why-not-ols" class="nav-link" data-scroll-target="#why-not-ols"><span class="header-section-number">5.1</span> Why not OLS?</a></li>
+  <li><a href="#reading-the-coefficients" id="toc-reading-the-coefficients" class="nav-link" data-scroll-target="#reading-the-coefficients"><span class="header-section-number">5.2</span> Reading the coefficients</a></li>
+  <li><a href="#put-count-predictors-on-the-log-scale" id="toc-put-count-predictors-on-the-log-scale" class="nav-link" data-scroll-target="#put-count-predictors-on-the-log-scale"><span class="header-section-number">5.3</span> Put count predictors on the log scale</a></li>
+  </ul></li>
+  <li><a href="#comparing-a-model-to-simple-baselines" id="toc-comparing-a-model-to-simple-baselines" class="nav-link" data-scroll-target="#comparing-a-model-to-simple-baselines"><span class="header-section-number">6</span> Comparing a model to simple baselines</a>
+  <ul class="collapse">
+  <li><a href="#the-baselines" id="toc-the-baselines" class="nav-link" data-scroll-target="#the-baselines"><span class="header-section-number">6.1</span> The baselines</a></li>
+  <li><a href="#translating-the-results" id="toc-translating-the-results" class="nav-link" data-scroll-target="#translating-the-results"><span class="header-section-number">6.2</span> Translating the results</a></li>
+  <li><a href="#so-which-model-should-i-choose" id="toc-so-which-model-should-i-choose" class="nav-link" data-scroll-target="#so-which-model-should-i-choose"><span class="header-section-number">6.3</span> So which model should I choose?</a></li>
+  <li><a href="#ridership-changed-between-training-and-testing" id="toc-ridership-changed-between-training-and-testing" class="nav-link" data-scroll-target="#ridership-changed-between-training-and-testing"><span class="header-section-number">6.4</span> Ridership changed between training and testing</a></li>
+  <li><a href="#fly-eagles-fly" id="toc-fly-eagles-fly" class="nav-link" data-scroll-target="#fly-eagles-fly"><span class="header-section-number">6.5</span> Fly Eagles Fly</a></li>
+  </ul></li>
+  <li><a href="#lab-week12_lab.qmd" id="toc-lab-week12_lab.qmd" class="nav-link" data-scroll-target="#lab-week12_lab.qmd"><span class="header-section-number">7</span> Lab: <code>week12_lab.qmd</code></a>
+  <ul class="collapse">
+  <li><a href="#traps-to-read-before-starting" id="toc-traps-to-read-before-starting" class="nav-link" data-scroll-target="#traps-to-read-before-starting"><span class="header-section-number">7.1</span> Traps to read before starting</a></li>
+  <li><a href="#code-sketch" id="toc-code-sketch" class="nav-link" data-scroll-target="#code-sketch"><span class="header-section-number">7.2</span> Code sketch</a></li>
+  </ul></li>
+  <li><a href="#glossary" id="toc-glossary" class="nav-link" data-scroll-target="#glossary"><span class="header-section-number">8</span> Glossary</a></li>
+  <li><a href="#questions-im-taking-away" id="toc-questions-im-taking-away" class="nav-link" data-scroll-target="#questions-im-taking-away"><span class="header-section-number">9</span> Questions I’m taking away</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<div class="quarto-title-block"><div><h1 class="title">MUSA 5080 · Week 12: Space-Time Prediction</h1><button type="button" class="btn code-tools-button dropdown-toggle" id="quarto-code-tools-menu" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi"></i> Code</button><ul class="dropdown-menu dropdown-menu-end" aria-labelelledby="quarto-code-tools-menu"><li><a id="quarto-show-all-code" class="dropdown-item" href="javascript:void(0)" role="button">Show All Code</a></li><li><a id="quarto-hide-all-code" class="dropdown-item" href="javascript:void(0)" role="button">Hide All Code</a></li><li><hr class="dropdown-divider"></li><li><a id="quarto-view-source" class="dropdown-item" href="javascript:void(0)" role="button">View Source</a></li></ul></div></div>
+<p class="subtitle lead">Forecasting Indego bike share demand</p>
+  <div class="quarto-categories">
+    <div class="quarto-category">MUSA 5080</div>
+    <div class="quarto-category">space-time</div>
+    <div class="quarto-category">Poisson</div>
+    <div class="quarto-category">forecasting</div>
+    <div class="quarto-category">bike share</div>
+  </div>
+  </div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Emmanuel A. Sampson </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">25 November 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Week at a glance
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Lecturer:</strong> Dr.&nbsp;Elizabeth Delmelle</li>
+<li><strong>Topic:</strong> predicting hourly Indego bike share trips by station, i.e.&nbsp;a model that is spatial <em>and</em> temporal at once.</li>
+<li><strong>Lab:</strong> <code>week12_lab.qmd</code>, building a space-time Poisson model and adding weather.</li>
+<li><strong>The big shift:</strong> in earlier weeks every row was a <em>place</em> (a house, a fishnet cell). This week every row is a <strong>place at an hour</strong>, and the features come from <strong>nearby times</strong> rather than nearby places.</li>
+</ul>
+</div>
+</div>
+<section id="key-takeaways" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="key-takeaways"><span class="header-section-number">1</span> Key takeaways</h2>
+<ol type="1">
+<li>A space-time dataset is a <strong>panel</strong>: one row per station × hour. Most of those rows are hours with no trips, and they are not in the raw file, so I have to create them.</li>
+<li>A feature is only legitimate if I would <strong>actually know it at the moment of forecasting</strong>. The forecast horizon decides which lags are allowed.</li>
+<li>Always <strong>train on the past and test on the future</strong>, never the reverse.</li>
+<li>Counts call for <strong>Poisson</strong>, not OLS (OLS produced negative trip predictions), and <strong>count predictors should enter as <code>log1p()</code></strong>.</li>
+<li>A model is only worth something if it beats <strong>simple baselines</strong>: predict zero, same hour last week, and a station × day × hour lookup table. Here those baselines were surprisingly hard to beat.</li>
+<li>Choosing the “best” model depends on the <strong>error metric</strong>, and the metric should reflect what an error costs in practice (an empty dock at rush hour).</li>
+<li>Temporal validation cannot check rare events (the Eagles parade), and a model trained in winter under-predicts a spring ramp-up.</li>
+</ol>
+</section>
+<section id="opening-scenario-forecasting-by-intuition" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="opening-scenario-forecasting-by-intuition"><span class="header-section-number">2</span> Opening scenario: forecasting by intuition</h2>
+<p>The class opened with a forecasting exercise. On <strong>Wednesday, 12 March 2025, at 6:00 AM</strong>, predict the trips starting at each station between <strong>7:00 and 9:59 AM</strong>, using only what is known at 6 AM.</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>opening <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">station     =</span> <span class="fu">c</span>(<span class="dv">3012</span>, <span class="dv">3066</span>, <span class="dv">3034</span>, <span class="dv">3022</span>, <span class="dv">3038</span>, <span class="dv">3010</span>),</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">miles_ch    =</span> <span class="fu">c</span>(<span class="fl">1.0</span>, <span class="fl">0.7</span>, <span class="fl">1.3</span>, <span class="fl">1.1</span>, <span class="fl">1.7</span>, <span class="fl">0.4</span>),  <span class="co"># miles from City Hall</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">am3to5      =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>),              <span class="co"># 3–5 AM today</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">yesterday   =</span> <span class="fu">c</span>(<span class="dv">24</span>, <span class="dv">15</span>, <span class="dv">14</span>, <span class="dv">6</span>, <span class="dv">0</span>, <span class="dv">8</span>),           <span class="co"># 7–9 AM yesterday</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">last_wed    =</span> <span class="fu">c</span>(<span class="dv">16</span>, <span class="dv">15</span>, <span class="dv">13</span>, <span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">9</span>),           <span class="co"># 7–9 AM last Wednesday</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">actual      =</span> <span class="fu">c</span>(<span class="dv">20</span>, <span class="dv">13</span>, <span class="dv">7</span>, <span class="dv">10</span>, <span class="dv">6</span>, <span class="dv">9</span>)            <span class="co"># revealed afterwards</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>opening <span class="sc">|&gt;</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">average =</span> (yesterday <span class="sc">+</span> last_wed) <span class="sc">/</span> <span class="dv">2</span>) <span class="sc">|&gt;</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">MAE: yesterday</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">mean</span>(<span class="fu">abs</span>(yesterday <span class="sc">-</span> actual)),</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">MAE: last Wednesday</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">mean</span>(<span class="fu">abs</span>(last_wed <span class="sc">-</span> actual)),</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">MAE: average of both</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">mean</span>(<span class="fu">abs</span>(average <span class="sc">-</span> actual))</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">everything</span>(), \(x) <span class="fu">round</span>(x, <span class="dv">1</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">MAE: yesterday</th>
+<th style="text-align: right;">MAE: last Wednesday</th>
+<th style="text-align: right;">MAE: average of both</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4.3</td>
+<td style="text-align: right;">3.5</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>The “yesterday” rule gives an MAE of <strong>4.0</strong>, “last week” gives <strong>4.3</strong>, and averaging the two gives <strong>3.5</strong>. Combining two noisy signals beats either one alone, which is the intuition behind putting several lags in one model.</p>
+<div class="callout callout-style-default callout-important callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Station 3038
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Station 3038 had <strong>zero</strong> trips yesterday and <strong>zero</strong> last Wednesday, yet <strong>six</strong> actually happened. Every rule based on its own history predicts zero. This is the case to keep in mind: lags can only repeat the past, so a station whose demand changes (or that has little history) defeats them. It foreshadows the new-station problem and the spring ramp-up later in the lecture.</p>
+</div>
+</div>
+</section>
+<section id="every-row-is-a-place-at-an-hour" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="every-row-is-a-place-at-an-hour"><span class="header-section-number">3</span> Every row is a place at an hour</h2>
+<section id="from-cross-section-to-panel" class="level3" data-number="3.1">
+<h3 data-number="3.1" class="anchored" data-anchor-id="from-cross-section-to-panel"><span class="header-section-number">3.1</span> From cross-section to panel</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Cross-section (earlier weeks)</th>
+<th>Panel (this week)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>One row per house or fishnet cell</td>
+<td>One row per <strong>station × hour</strong></td>
+</tr>
+<tr class="even">
+<td><code>cell</code>, <code>burglaries</code></td>
+<td><code>station</code>, <code>hour</code>, <code>trips</code></td>
+</tr>
+<tr class="odd">
+<td>Features come from nearby <strong>places</strong></td>
+<td>Features come from nearby <strong>times</strong></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="the-rows-that-dont-exist" class="level3" data-number="3.2">
+<h3 data-number="3.2" class="anchored" data-anchor-id="the-rows-that-dont-exist"><span class="header-section-number">3.2</span> The rows that don’t exist</h3>
+<ul>
+<li>264 stations × 2,160 hours (1 January to 31 March 2025) = <strong>570,240</strong> station-hours.</li>
+<li>Only <strong>122,503</strong> of them appear in the trip file.</li>
+<li>So <strong>78.5%</strong> of the panel is zeros that I have to create myself.</li>
+</ul>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>study_panel <span class="ot">&lt;-</span> indego <span class="sc">%&gt;%</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(start_station, interval60, <span class="at">name =</span> <span class="st">"Trip_Count"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">complete</span>(start_station, <span class="at">interval60 =</span> all_hours,</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>           <span class="at">fill =</span> <span class="fu">list</span>(<span class="at">Trip_Count =</span> <span class="dv">0</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p><code>count()</code> only produces rows for hours that had at least one trip. <code>complete()</code> adds every missing station-hour combination and fills it with zero.</p>
+</section>
+<section id="why-the-zeros-have-to-exist" class="level3" data-number="3.3">
+<h3 data-number="3.3" class="anchored" data-anchor-id="why-the-zeros-have-to-exist"><span class="header-section-number">3.3</span> Why the zeros have to exist</h3>
+<p>A toy station with trips at 7:00 and 10:00 and nothing in between shows the problem:</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>raw <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">hour =</span> <span class="fu">c</span>(<span class="dv">7</span>, <span class="dv">10</span>), <span class="at">trips =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">1</span>))</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Without the zero rows: lag(1) at 10:00 points to 7:00, three hours earlier</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>raw <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">lag1 =</span> <span class="fu">lag</span>(trips, <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">hour</th>
+<th style="text-align: right;">trips</th>
+<th style="text-align: right;">lag1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">NA</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># With the zero rows: lag(1) at 10:00 correctly points to 9:00</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>raw <span class="sc">|&gt;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">complete</span>(<span class="at">hour =</span> <span class="dv">7</span><span class="sc">:</span><span class="dv">10</span>, <span class="at">fill =</span> <span class="fu">list</span>(<span class="at">trips =</span> <span class="dv">0</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">lag1 =</span> <span class="fu">lag</span>(trips, <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">hour</th>
+<th style="text-align: right;">trips</th>
+<th style="text-align: right;">lag1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">NA</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Without the zero rows the model never sees a quiet hour, and <strong>every lag is wrong</strong>, because <code>lag()</code> counts rows, not hours.</p>
+</section>
+</section>
+<section id="you-can-only-use-what-youd-know" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="you-can-only-use-what-youd-know"><span class="header-section-number">4</span> You can only use what you’d know</h2>
+<section id="temporal-lags" class="level3" data-number="4.1">
+<h3 data-number="4.1" class="anchored" data-anchor-id="temporal-lags"><span class="header-section-number">4.1</span> Temporal lags</h3>
+<p>A lag is <strong>the same station’s count <em>k</em> hours earlier</strong>.</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>study_panel <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(start_station, interval60) <span class="sc">%&gt;%</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(start_station) <span class="sc">%&gt;%</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">lag1   =</span> <span class="fu">lag</span>(Trip_Count, <span class="dv">1</span>),</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>         <span class="at">lag3   =</span> <span class="fu">lag</span>(Trip_Count, <span class="dv">3</span>),</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">lag24  =</span> <span class="fu">lag</span>(Trip_Count, <span class="dv">24</span>),    <span class="co"># same hour yesterday</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>         <span class="at">lag168 =</span> <span class="fu">lag</span>(Trip_Count, <span class="dv">168</span>)) <span class="sc">%&gt;%</span> <span class="co"># same hour last week</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p>The <code>arrange()</code> and <code>group_by()</code> matter: without grouping, the first rows of one station would borrow lags from the end of the previous station.</p>
+</section>
+<section id="the-forecast-horizon" class="level3" data-number="4.2">
+<h3 data-number="4.2" class="anchored" data-anchor-id="the-forecast-horizon"><span class="header-section-number">4.2</span> The forecast horizon</h3>
+<p>At <strong>6:00 AM</strong> I predict the <strong>8:00 AM</strong> hour. Which lags are actually available?</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>Refers to</th>
+<th>Known at 6 AM?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>lag1</code></td>
+<td>7 AM today</td>
+<td><strong>No</strong></td>
+</tr>
+<tr class="even">
+<td><code>lag2</code></td>
+<td>6 AM today</td>
+<td><strong>No</strong> (the hour isn’t over yet)</td>
+</tr>
+<tr class="odd">
+<td><code>lag3</code></td>
+<td>5 AM today</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td><code>lag24</code></td>
+<td>8 AM yesterday</td>
+<td>Yes</td>
+</tr>
+<tr class="odd">
+<td><code>lag168</code></td>
+<td>8 AM last week</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Rule
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The forecast horizon decides the shortest lag allowed. With a two-hour horizon, <code>lag1</code> and <code>lag2</code> are <strong>leakage</strong>: they would make the model look excellent in testing and be impossible to use in operations.</p>
+</div>
+</div>
+</section>
+<section id="train-on-the-past-test-on-the-future" class="level3" data-number="4.3">
+<h3 data-number="4.3" class="anchored" data-anchor-id="train-on-the-past-test-on-the-future"><span class="header-section-number">4.3</span> Train on the past, test on the future</h3>
+<pre><code>Jan 8 ———————————————— Mar 4 | Mar 5 ———————— Mar 31
+           TRAIN             |       TEST
+       345,408 rows          |   166,536 rows</code></pre>
+<ul>
+<li>Never the reverse; a random split would let the model “see” the future.</li>
+<li>Training starts on <strong>8 January</strong>, not 1 January, because <code>lag168</code> needs a full week of history.</li>
+<li><strong>257 stations</strong> appear in both periods (257 × 1,344 training hours = 345,408; 257 × 648 test hours = 166,536).</li>
+<li><strong>Seven stations open in March</strong>, so they have no training history at all.</li>
+</ul>
+</section>
+</section>
+<section id="poisson-again" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="poisson-again"><span class="header-section-number">5</span> Poisson, again</h2>
+<section id="why-not-ols" class="level3" data-number="5.1">
+<h3 data-number="5.1" class="anchored" data-anchor-id="why-not-ols"><span class="header-section-number">5.1</span> Why not OLS?</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Share of test predictions &lt; 0</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OLS: hour + day</td>
+<td>5.6%</td>
+</tr>
+<tr class="even">
+<td>OLS: lags + station fixed effects</td>
+<td><strong>18.4%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>OLS happily predicts negative bike trips. Poisson models the <strong>log of the expected count</strong> and then exponentiates, so its predictions can never fall below zero.</p>
+</section>
+<section id="reading-the-coefficients" class="level3" data-number="5.2">
+<h3 data-number="5.2" class="anchored" data-anchor-id="reading-the-coefficients"><span class="header-section-number">5.2</span> Reading the coefficients</h3>
+<p>Time-only Poisson model; the reference category is <strong>midnight on a Monday</strong>.</p>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">term =</span> <span class="fu">c</span>(<span class="st">"8 AM"</span>, <span class="st">"5 PM"</span>, <span class="st">"Saturday"</span>),</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">beta =</span> <span class="fu">c</span>(<span class="fl">1.89</span>, <span class="fl">2.17</span>, <span class="sc">-</span><span class="fl">0.32</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="st">`</span><span class="at">e^beta</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">exp</span>(beta), <span class="dv">2</span>),</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">meaning =</span> <span class="fu">c</span>(<span class="st">"6.6× the midnight rate"</span>,</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"8.8× the midnight rate"</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"about 27% fewer trips than Monday"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="kable-table">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">term</th>
+<th style="text-align: right;">beta</th>
+<th style="text-align: right;">e^beta</th>
+<th style="text-align: left;">meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">8 AM</td>
+<td style="text-align: right;">1.89</td>
+<td style="text-align: right;">6.62</td>
+<td style="text-align: left;">6.6× the midnight rate</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">5 PM</td>
+<td style="text-align: right;">2.17</td>
+<td style="text-align: right;">8.76</td>
+<td style="text-align: left;">8.8× the midnight rate</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Saturday</td>
+<td style="text-align: right;">-0.32</td>
+<td style="text-align: right;">0.73</td>
+<td style="text-align: left;">about 27% fewer trips than Monday</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>Each coefficient is a <strong>multiplier</strong> on the expected count once exponentiated: e^β − 1 gives the percentage change. The evening peak (5 PM) is stronger than the morning peak (8 AM).</p>
+</section>
+<section id="put-count-predictors-on-the-log-scale" class="level3" data-number="5.3">
+<h3 data-number="5.3" class="anchored" data-anchor-id="put-count-predictors-on-the-log-scale"><span class="header-section-number">5.3</span> Put count predictors on the log scale</h3>
+<p>In a Poisson model the right-hand side is the <em>log</em> of the expected count:</p>
+<p><span class="math display">\[\log(\text{expected trips}) = \dots + 0.2 \times \text{lag24}\]</span></p>
+<p>If <code>lag24</code> goes in raw, its effect is exponential:</p>
+<ul>
+<li>Yesterday had 2 trips → multiply by e<sup>0.4</sup> ≈ <strong>1.5</strong></li>
+<li>Yesterday had 20 trips → multiply by e<sup>4</sup> ≈ <strong>55</strong></li>
+</ul>
+<p>A busy station’s lag therefore explodes the prediction. The fix is to log the count predictor with <code>log1p()</code> (log(1 + x), which handles zeros):</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>RMSE</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>hour + day</td>
+<td>1.02</td>
+</tr>
+<tr class="even">
+<td>+ raw lags</td>
+<td><strong>1.80</strong></td>
+</tr>
+<tr class="odd">
+<td>+ <code>log1p(lags)</code></td>
+<td>0.91</td>
+</tr>
+</tbody>
+</table>
+<p>Raw lags made the model <em>worse</em> than having no lags; logged lags made it better.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Rule
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>In a Poisson model, put count predictors on the log scale. My understanding of why: the log link logs the <strong>expected outcome</strong>, not the predictors, so with <code>log1p(lag)</code> on the right-hand side the coefficient becomes an elasticity-like term (expected trips scale roughly as a power of yesterday’s trips) instead of an exponential.</p>
+</div>
+</div>
+</section>
+</section>
+<section id="comparing-a-model-to-simple-baselines" class="level2" data-number="6">
+<h2 data-number="6" class="anchored" data-anchor-id="comparing-a-model-to-simple-baselines"><span class="header-section-number">6</span> Comparing a model to simple baselines</h2>
+<section id="the-baselines" class="level3" data-number="6.1">
+<h3 data-number="6.1" class="anchored" data-anchor-id="the-baselines"><span class="header-section-number">6.1</span> The baselines</h3>
+<p>Before trusting a model, compare it with forecasts that need no modelling:</p>
+<ol type="1">
+<li><strong>Predict 0</strong> trips for every station and hour.</li>
+<li><strong>Same hour last week</strong> (i.e.&nbsp;<code>lag168</code>).</li>
+<li><strong>Lookup table:</strong> the training-period average for that station, day of the week and hour.</li>
+</ol>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>lookup <span class="ot">&lt;-</span> train <span class="sc">%&gt;%</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(start_station, dotw, hour) <span class="sc">%&gt;%</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">pred_lookup =</span> <span class="fu">mean</span>(Trip_Count), <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>test <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(lookup, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"start_station"</span>, <span class="st">"dotw"</span>, <span class="st">"hour"</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">pred_zero     =</span> <span class="dv">0</span>,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>         <span class="at">pred_lastweek =</span> lag168,</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>         <span class="at">pred_poisson  =</span> <span class="fu">predict</span>(best_model, <span class="at">newdata =</span> ., <span class="at">type =</span> <span class="st">"response"</span>))</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> <span class="cf">function</span>(pred, obs) {</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">MAE  =</span> <span class="fu">mean</span>(<span class="fu">abs</span>(pred <span class="sc">-</span> obs), <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>         <span class="at">RMSE =</span> <span class="fu">sqrt</span>(<span class="fu">mean</span>((pred <span class="sc">-</span> obs)<span class="sc">^</span><span class="dv">2</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)))</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">zero      =</span> <span class="fu">score</span>(test<span class="sc">$</span>pred_zero,     test<span class="sc">$</span>Trip_Count),</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">last_week =</span> <span class="fu">score</span>(test<span class="sc">$</span>pred_lastweek, test<span class="sc">$</span>Trip_Count),</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">lookup    =</span> <span class="fu">score</span>(test<span class="sc">$</span>pred_lookup,   test<span class="sc">$</span>Trip_Count),</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">poisson   =</span> <span class="fu">score</span>(test<span class="sc">$</span>pred_poisson,  test<span class="sc">$</span>Trip_Count),</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">.id =</span> <span class="st">"model"</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p>Note <code>type = "response"</code>: without it <code>predict()</code> returns the log of the expected count.</p>
+</section>
+<section id="translating-the-results" class="level3" data-number="6.2">
+<h3 data-number="6.2" class="anchored" data-anchor-id="translating-the-results"><span class="header-section-number">6.2</span> Translating the results</h3>
+<ol type="1">
+<li><strong>“Predict 0” beats the Poisson model on MAE.</strong> 73% of test station-hours are zero. MAE rewards predictions close to the <em>typical</em> value (it is minimised by the median, which is zero), whereas Poisson predicts the conditional <em>mean</em>.</li>
+<li><strong>The lookup table has the lowest MAE</strong> of anything tried. The best model has a slightly lower RMSE than the lookup table, but the difference is small.</li>
+<li><strong>Station fixed effects beat distance to City Hall</strong>, but a fixed effect cannot produce a prediction for a station that was not in the training data, i.e.&nbsp;the seven stations that opened in March.</li>
+</ol>
+</section>
+<section id="so-which-model-should-i-choose" class="level3" data-number="6.3">
+<h3 data-number="6.3" class="anchored" data-anchor-id="so-which-model-should-i-choose"><span class="header-section-number">6.3</span> So which model should I choose?</h3>
+<ul>
+<li>A forecast of zero would mean never sending a rebalancing truck anywhere. It “wins” MAE and is operationally useless.</li>
+<li><strong>RMSE punishes the big misses at busy stations during rush hour</strong>, which are exactly the misses that leave someone at an empty dock.</li>
+<li>The choice is not purely data-driven; I have to think about the application and what an error means in practice.</li>
+</ul>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Metric</th>
+<th>Minimised by</th>
+<th>Rewards</th>
+<th>Good when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MAE</td>
+<td>the median</td>
+<td>being right on typical (mostly zero) hours</td>
+<td>all errors cost the same</td>
+</tr>
+<tr class="even">
+<td>RMSE</td>
+<td>the mean</td>
+<td>avoiding large misses</td>
+<td>big misses are disproportionately costly</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="ridership-changed-between-training-and-testing" class="level3" data-number="6.4">
+<h3 data-number="6.4" class="anchored" data-anchor-id="ridership-changed-between-training-and-testing"><span class="header-section-number">6.4</span> Ridership changed between training and testing</h3>
+<ul>
+<li>The best model <strong>under-predicted on 25 of the 27 test days</strong>.</li>
+<li>On <strong>29 March</strong> it predicted about 1,800 trips; <strong>4,155</strong> happened.</li>
+<li>Two sources of error: (1) day-to-day swings that a variable such as <strong>weather</strong> may explain; (2) a broader <strong>seasonal ramp-up</strong> into spring that a model trained on January–February levels has never seen. Weather can help with the first; the second is a change in the underlying level that the training period cannot teach.</li>
+</ul>
+</section>
+<section id="fly-eagles-fly" class="level3" data-number="6.5">
+<h3 data-number="6.5" class="anchored" data-anchor-id="fly-eagles-fly"><span class="header-section-number">6.5</span> Fly Eagles Fly</h3>
+<ul>
+<li><strong>14 February 2025</strong> (the Super Bowl parade): <strong>4,192</strong> trips against an average of <strong>2,319</strong> on other Fridays.</li>
+<li>A parade dummy gets a coefficient of e<sup>0.65</sup> ≈ <strong>1.9×</strong>.</li>
+<li>Its effect on test MAE is <strong>zero</strong>, because there is no parade in March.</li>
+</ul>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Lesson
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>I can <em>learn</em> a rare event, but a temporal split cannot <em>check</em> it. Rare-event dummies mostly protect the other coefficients from being distorted by the outlier.</p>
+</div>
+</div>
+</section>
+</section>
+<section id="lab-week12_lab.qmd" class="level2" data-number="7">
+<h2 data-number="7" class="anchored" data-anchor-id="lab-week12_lab.qmd"><span class="header-section-number">7</span> Lab: <code>week12_lab.qmd</code></h2>
+<p>Build a space-time model, then add weather.</p>
+<section id="traps-to-read-before-starting" class="level3" data-number="7.1">
+<h3 data-number="7.1" class="anchored" data-anchor-id="traps-to-read-before-starting"><span class="header-section-number">7.1</span> Traps to read before starting</h3>
+<ul>
+<li><strong>Ordered factors.</strong> <code>wday(label = TRUE)</code> returns an <em>ordered</em> factor, so <code>glm()</code> uses polynomial contrasts and the output shows <code>dotw.L</code>, <code>dotw.Q</code>, etc. Convert it to an unordered factor first.</li>
+<li><strong>Time zones.</strong> Weather from <code>riem</code> is in <strong>UTC</strong>; trip times are local clock time. Convert before joining (and note that daylight saving time began on 9 March 2025, inside the test period, so the offset changes from −5 to −4 hours).</li>
+<li><strong>Duplicate weather reports.</strong> The airport sometimes reports more than once an hour. Collapse to <strong>one row per hour before</strong> joining, or the join duplicates station-hours.</li>
+<li><strong>Slow fixed effects.</strong> The station fixed-effects model takes 1–2 minutes to fit. Let it run; there is a <code>fixest</code> fallback.</li>
+<li><strong>Checkpoints.</strong> Each part of the lab has one. If my numbers are off, fix it before moving on.</li>
+</ul>
+</section>
+<section id="code-sketch" class="level3" data-number="7.2">
+<h3 data-number="7.2" class="anchored" data-anchor-id="code-sketch"><span class="header-section-number">7.2</span> Code sketch</h3>
+<div class="cell">
+<details open="" class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lubridate)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(riem)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Day of week as an unordered factor, Monday as the reference</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>study_panel <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">hour =</span> <span class="fu">hour</span>(interval60),</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>         <span class="at">hour_f =</span> <span class="fu">factor</span>(hour),</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>         <span class="at">dotw =</span> <span class="fu">wday</span>(interval60, <span class="at">label =</span> <span class="cn">TRUE</span>, <span class="at">week_start =</span> <span class="dv">1</span>),</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>         <span class="at">dotw =</span> <span class="fu">relevel</span>(<span class="fu">factor</span>(dotw, <span class="at">ordered =</span> <span class="cn">FALSE</span>), <span class="at">ref =</span> <span class="st">"Mon"</span>))</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Weather: UTC -&gt; local time, then one row per hour</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>weather <span class="ot">&lt;-</span> <span class="fu">riem_measures</span>(<span class="at">station =</span> <span class="st">"PHL"</span>,</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>                         <span class="at">date_start =</span> <span class="st">"2025-01-01"</span>,</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>                         <span class="at">date_end   =</span> <span class="st">"2025-04-01"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">interval60 =</span> <span class="fu">floor_date</span>(<span class="fu">with_tz</span>(valid, <span class="at">tzone =</span> <span class="st">"America/New_York"</span>), <span class="st">"hour"</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(interval60) <span class="sc">%&gt;%</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">temp   =</span> <span class="fu">mean</span>(tmpf, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>            <span class="at">precip =</span> <span class="fu">max</span>(p01i, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),   <span class="co"># hourly accumulation: take max, not sum</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>            <span class="at">wind   =</span> <span class="fu">mean</span>(sknt, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>            <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">c</span>(temp, precip, wind), <span class="sc">~</span> <span class="fu">ifelse</span>(<span class="fu">is.infinite</span>(.x), <span class="cn">NA</span>, .x)))</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>study_panel <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span> <span class="fu">left_join</span>(weather, <span class="at">by =</span> <span class="st">"interval60"</span>)</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a><span class="co"># Split by time</span></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>train <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span> <span class="fu">filter</span>(interval60 <span class="sc">&gt;=</span> <span class="fu">ymd</span>(<span class="st">"2025-01-08"</span>, <span class="at">tz =</span> <span class="st">"America/New_York"</span>),</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>                                interval60 <span class="sc">&lt;</span>  <span class="fu">ymd</span>(<span class="st">"2025-03-05"</span>, <span class="at">tz =</span> <span class="st">"America/New_York"</span>))</span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>test  <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span> <span class="fu">filter</span>(interval60 <span class="sc">&gt;=</span> <span class="fu">ymd</span>(<span class="st">"2025-03-05"</span>, <span class="at">tz =</span> <span class="st">"America/New_York"</span>))</span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a><span class="co"># Space-time Poisson with station fixed effects and logged lags</span></span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>m_fe <span class="ot">&lt;-</span> <span class="fu">glm</span>(Trip_Count <span class="sc">~</span> hour_f <span class="sc">+</span> dotw <span class="sc">+</span></span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>              <span class="fu">log1p</span>(lag3) <span class="sc">+</span> <span class="fu">log1p</span>(lag24) <span class="sc">+</span> <span class="fu">log1p</span>(lag168) <span class="sc">+</span></span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>              temp <span class="sc">+</span> precip <span class="sc">+</span> <span class="fu">factor</span>(start_station),</span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>            <span class="at">family =</span> poisson, <span class="at">data =</span> train)</span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a><span class="co"># Faster equivalent with fixest</span></span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(fixest)</span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a>m_fe_fast <span class="ot">&lt;-</span> <span class="fu">fepois</span>(Trip_Count <span class="sc">~</span> <span class="fu">log1p</span>(lag3) <span class="sc">+</span> <span class="fu">log1p</span>(lag24) <span class="sc">+</span> <span class="fu">log1p</span>(lag168) <span class="sc">+</span></span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>                      temp <span class="sc">+</span> precip <span class="sc">|</span> start_station <span class="sc">+</span> hour_f <span class="sc">+</span> dotw,</span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>                    <span class="at">data =</span> train)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p>The trip timestamps must also be in <code>America/New_York</code>; if they were parsed as UTC, use <code>force_tz()</code> (same clock time, new zone) rather than <code>with_tz()</code> (same instant, new clock time).</p>
+</section>
+</section>
+<section id="glossary" class="level2" data-number="8">
+<h2 data-number="8" class="anchored" data-anchor-id="glossary"><span class="header-section-number">8</span> Glossary</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Panel data</td>
+<td>Repeated observations of the same units over time (here, station × hour)</td>
+</tr>
+<tr class="even">
+<td>Temporal lag</td>
+<td>The same unit’s value <em>k</em> periods earlier</td>
+</tr>
+<tr class="odd">
+<td>Forecast horizon</td>
+<td>How far ahead the forecast is made; sets the shortest usable lag</td>
+</tr>
+<tr class="even">
+<td>Leakage</td>
+<td>Using information that would not be available at forecast time</td>
+</tr>
+<tr class="odd">
+<td>Temporal split</td>
+<td>Training on an earlier period, testing on a later one</td>
+</tr>
+<tr class="even">
+<td>Fixed effect</td>
+<td>A separate intercept per unit (station); cannot predict unseen units</td>
+</tr>
+<tr class="odd">
+<td><code>log1p()</code></td>
+<td>log(1 + x); logs counts that include zeros</td>
+</tr>
+<tr class="even">
+<td>Baseline</td>
+<td>A simple, model-free forecast a model must beat to be worth using</td>
+</tr>
+<tr class="odd">
+<td>MAE / RMSE</td>
+<td>Mean absolute error / root mean squared error; RMSE penalises large misses more</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="questions-im-taking-away" class="level2" data-number="9">
+<h2 data-number="9" class="anchored" data-anchor-id="questions-im-taking-away"><span class="header-section-number">9</span> Questions I’m taking away</h2>
+<ol type="1">
+<li>How would I forecast the seven new March stations? Distance to City Hall, nearby-station demand or land use could stand in for a fixed effect.</li>
+<li>Would rolling re-training (re-fitting each week on the most recent data) fix the spring under-prediction better than adding weather?</li>
+<li>Since 73% of station-hours are zero, would a zero-inflated or negative binomial model be a better fit than plain Poisson?</li>
+<li>For rebalancing decisions, should the evaluation focus only on busy stations during peak hours rather than averaging over every station-hour?</li>
+</ol>
+
+
+<!-- -->
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+    const viewSource = window.document.getElementById('quarto-view-source') ||
+                       window.document.getElementById('quarto-code-tools-source');
+    if (viewSource) {
+      const sourceUrl = viewSource.getAttribute("data-quarto-source-url");
+      viewSource.addEventListener("click", function(e) {
+        if (sourceUrl) {
+          // rstudio viewer pane
+          if (/\bcapabilities=\b/.test(window.location)) {
+            window.open(sourceUrl);
+          } else {
+            window.location.href = sourceUrl;
+          }
+        } else {
+          const modal = new bootstrap.Modal(document.getElementById('quarto-embedded-source-code-modal'));
+          modal.show();
+        }
+        return false;
+      });
+    }
+    function toggleCodeHandler(show) {
+      return function(e) {
+        const detailsSrc = window.document.querySelectorAll(".cell > details > .sourceCode");
+        for (let i=0; i<detailsSrc.length; i++) {
+          const details = detailsSrc[i].parentElement;
+          if (show) {
+            details.open = true;
+          } else {
+            details.removeAttribute("open");
+          }
+        }
+        const cellCodeDivs = window.document.querySelectorAll(".cell > .sourceCode");
+        const fromCls = show ? "hidden" : "unhidden";
+        const toCls = show ? "unhidden" : "hidden";
+        for (let i=0; i<cellCodeDivs.length; i++) {
+          const codeDiv = cellCodeDivs[i];
+          if (codeDiv.classList.contains(fromCls)) {
+            codeDiv.classList.remove(fromCls);
+            codeDiv.classList.add(toCls);
+          } 
+        }
+        return false;
+      }
+    }
+    const hideAllCode = window.document.getElementById("quarto-hide-all-code");
+    if (hideAllCode) {
+      hideAllCode.addEventListener("click", toggleCodeHandler(false));
+    }
+    const showAllCode = window.document.getElementById("quarto-show-all-code");
+    if (showAllCode) {
+      showAllCode.addEventListener("click", toggleCodeHandler(true));
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "MUSA 5080 · Week 12: Space-Time Prediction"</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Forecasting Indego bike share demand"</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="an">author:</span><span class="co"> "Emmanuel A. Sampson"</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="an">date:</span><span class="co"> "2026-11-25"</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="an">date-format:</span><span class="co"> "D MMMM YYYY"</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="an">categories:</span><span class="co"> [MUSA 5080, space-time, Poisson, forecasting, bike share]</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="an">format:</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">  html:</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co">    toc: true</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co">    toc-depth: 3</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">    toc-location: left</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co">    number-sections: true</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co">    code-fold: show</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="co">    code-tools: true</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="co">    code-copy: true</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="co">    df-print: kable</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="co">    theme: cosmo</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="an">execute:</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="co">  warning: false</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="co">  message: false</span></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a><span class="an">editor:</span><span class="co"> visual</span></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: setup</span></span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyr)</span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(knitr)</span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a>::: callout-note</span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a><span class="fu">## Week at a glance</span></span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Lecturer:** Dr. Elizabeth Delmelle</span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Topic:** predicting hourly Indego bike share trips by station, i.e. a model that is spatial *and* temporal at once.</span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Lab:** <span class="in">`week12_lab.qmd`</span>, building a space-time Poisson model and adding weather.</span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**The big shift:** in earlier weeks every row was a *place* (a house, a fishnet cell). This week every row is a **place at an hour**, and the features come from **nearby times** rather than nearby places.</span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a><span class="fu">## Key takeaways</span></span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>A space-time dataset is a **panel**: one row per station × hour. Most of those rows are hours with no trips, and they are not in the raw file, so I have to create them.</span>
+<span id="cb10-47"><a href="#cb10-47" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>A feature is only legitimate if I would **actually know it at the moment of forecasting**. The forecast horizon decides which lags are allowed.</span>
+<span id="cb10-48"><a href="#cb10-48" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>Always **train on the past and test on the future**, never the reverse.</span>
+<span id="cb10-49"><a href="#cb10-49" aria-hidden="true" tabindex="-1"></a><span class="ss">4.  </span>Counts call for **Poisson**, not OLS (OLS produced negative trip predictions), and **count predictors should enter as `log1p()`**.</span>
+<span id="cb10-50"><a href="#cb10-50" aria-hidden="true" tabindex="-1"></a><span class="ss">5.  </span>A model is only worth something if it beats **simple baselines**: predict zero, same hour last week, and a station × day × hour lookup table. Here those baselines were surprisingly hard to beat.</span>
+<span id="cb10-51"><a href="#cb10-51" aria-hidden="true" tabindex="-1"></a><span class="ss">6.  </span>Choosing the "best" model depends on the **error metric**, and the metric should reflect what an error costs in practice (an empty dock at rush hour).</span>
+<span id="cb10-52"><a href="#cb10-52" aria-hidden="true" tabindex="-1"></a><span class="ss">7.  </span>Temporal validation cannot check rare events (the Eagles parade), and a model trained in winter under-predicts a spring ramp-up.</span>
+<span id="cb10-53"><a href="#cb10-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-54"><a href="#cb10-54" aria-hidden="true" tabindex="-1"></a><span class="fu">## Opening scenario: forecasting by intuition</span></span>
+<span id="cb10-55"><a href="#cb10-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-56"><a href="#cb10-56" aria-hidden="true" tabindex="-1"></a>The class opened with a forecasting exercise. On **Wednesday, 12 March 2025, at 6:00 AM**, predict the trips starting at each station between **7:00 and 9:59 AM**, using only what is known at 6 AM.</span>
+<span id="cb10-57"><a href="#cb10-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-60"><a href="#cb10-60" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-61"><a href="#cb10-61" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: opening-scenario</span></span>
+<span id="cb10-62"><a href="#cb10-62" aria-hidden="true" tabindex="-1"></a>opening <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb10-63"><a href="#cb10-63" aria-hidden="true" tabindex="-1"></a>  <span class="at">station     =</span> <span class="fu">c</span>(<span class="dv">3012</span>, <span class="dv">3066</span>, <span class="dv">3034</span>, <span class="dv">3022</span>, <span class="dv">3038</span>, <span class="dv">3010</span>),</span>
+<span id="cb10-64"><a href="#cb10-64" aria-hidden="true" tabindex="-1"></a>  <span class="at">miles_ch    =</span> <span class="fu">c</span>(<span class="fl">1.0</span>, <span class="fl">0.7</span>, <span class="fl">1.3</span>, <span class="fl">1.1</span>, <span class="fl">1.7</span>, <span class="fl">0.4</span>),  <span class="co"># miles from City Hall</span></span>
+<span id="cb10-65"><a href="#cb10-65" aria-hidden="true" tabindex="-1"></a>  <span class="at">am3to5      =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>),              <span class="co"># 3–5 AM today</span></span>
+<span id="cb10-66"><a href="#cb10-66" aria-hidden="true" tabindex="-1"></a>  <span class="at">yesterday   =</span> <span class="fu">c</span>(<span class="dv">24</span>, <span class="dv">15</span>, <span class="dv">14</span>, <span class="dv">6</span>, <span class="dv">0</span>, <span class="dv">8</span>),           <span class="co"># 7–9 AM yesterday</span></span>
+<span id="cb10-67"><a href="#cb10-67" aria-hidden="true" tabindex="-1"></a>  <span class="at">last_wed    =</span> <span class="fu">c</span>(<span class="dv">16</span>, <span class="dv">15</span>, <span class="dv">13</span>, <span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">9</span>),           <span class="co"># 7–9 AM last Wednesday</span></span>
+<span id="cb10-68"><a href="#cb10-68" aria-hidden="true" tabindex="-1"></a>  <span class="at">actual      =</span> <span class="fu">c</span>(<span class="dv">20</span>, <span class="dv">13</span>, <span class="dv">7</span>, <span class="dv">10</span>, <span class="dv">6</span>, <span class="dv">9</span>)            <span class="co"># revealed afterwards</span></span>
+<span id="cb10-69"><a href="#cb10-69" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-70"><a href="#cb10-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-71"><a href="#cb10-71" aria-hidden="true" tabindex="-1"></a>opening <span class="sc">|&gt;</span></span>
+<span id="cb10-72"><a href="#cb10-72" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">average =</span> (yesterday <span class="sc">+</span> last_wed) <span class="sc">/</span> <span class="dv">2</span>) <span class="sc">|&gt;</span></span>
+<span id="cb10-73"><a href="#cb10-73" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb10-74"><a href="#cb10-74" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">MAE: yesterday</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">mean</span>(<span class="fu">abs</span>(yesterday <span class="sc">-</span> actual)),</span>
+<span id="cb10-75"><a href="#cb10-75" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">MAE: last Wednesday</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">mean</span>(<span class="fu">abs</span>(last_wed <span class="sc">-</span> actual)),</span>
+<span id="cb10-76"><a href="#cb10-76" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">MAE: average of both</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">mean</span>(<span class="fu">abs</span>(average <span class="sc">-</span> actual))</span>
+<span id="cb10-77"><a href="#cb10-77" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb10-78"><a href="#cb10-78" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">everything</span>(), \(x) <span class="fu">round</span>(x, <span class="dv">1</span>)))</span>
+<span id="cb10-79"><a href="#cb10-79" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-80"><a href="#cb10-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-81"><a href="#cb10-81" aria-hidden="true" tabindex="-1"></a>The "yesterday" rule gives an MAE of **4.0**, "last week" gives **4.3**, and averaging the two gives **3.5**. Combining two noisy signals beats either one alone, which is the intuition behind putting several lags in one model.</span>
+<span id="cb10-82"><a href="#cb10-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-83"><a href="#cb10-83" aria-hidden="true" tabindex="-1"></a>::: callout-important</span>
+<span id="cb10-84"><a href="#cb10-84" aria-hidden="true" tabindex="-1"></a><span class="fu">## Station 3038</span></span>
+<span id="cb10-85"><a href="#cb10-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-86"><a href="#cb10-86" aria-hidden="true" tabindex="-1"></a>Station 3038 had **zero** trips yesterday and **zero** last Wednesday, yet **six** actually happened. Every rule based on its own history predicts zero. This is the case to keep in mind: lags can only repeat the past, so a station whose demand changes (or that has little history) defeats them. It foreshadows the new-station problem and the spring ramp-up later in the lecture.</span>
+<span id="cb10-87"><a href="#cb10-87" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb10-88"><a href="#cb10-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-89"><a href="#cb10-89" aria-hidden="true" tabindex="-1"></a><span class="fu">## Every row is a place at an hour</span></span>
+<span id="cb10-90"><a href="#cb10-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-91"><a href="#cb10-91" aria-hidden="true" tabindex="-1"></a><span class="fu">### From cross-section to panel</span></span>
+<span id="cb10-92"><a href="#cb10-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-93"><a href="#cb10-93" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Cross-section (earlier weeks)        <span class="pp">|</span> Panel (this week)                   <span class="pp">|</span></span>
+<span id="cb10-94"><a href="#cb10-94" aria-hidden="true" tabindex="-1"></a><span class="pp">|------------------------------------|------------------------------------|</span></span>
+<span id="cb10-95"><a href="#cb10-95" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> One row per house or fishnet cell    <span class="pp">|</span> One row per **station × hour**      <span class="pp">|</span></span>
+<span id="cb10-96"><a href="#cb10-96" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`cell`</span>, <span class="in">`burglaries`</span>                 <span class="pp">|</span> <span class="in">`station`</span>, <span class="in">`hour`</span>, <span class="in">`trips`</span>          <span class="pp">|</span></span>
+<span id="cb10-97"><a href="#cb10-97" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Features come from nearby **places** | Features come from nearby **times** <span class="pp">|</span></span>
+<span id="cb10-98"><a href="#cb10-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-99"><a href="#cb10-99" aria-hidden="true" tabindex="-1"></a><span class="fu">### The rows that don't exist</span></span>
+<span id="cb10-100"><a href="#cb10-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-101"><a href="#cb10-101" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>264 stations × 2,160 hours (1 January to 31 March 2025) = **570,240** station-hours.</span>
+<span id="cb10-102"><a href="#cb10-102" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Only **122,503** of them appear in the trip file.</span>
+<span id="cb10-103"><a href="#cb10-103" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>So **78.5%** of the panel is zeros that I have to create myself.</span>
+<span id="cb10-104"><a href="#cb10-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-107"><a href="#cb10-107" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-108"><a href="#cb10-108" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: build-panel</span></span>
+<span id="cb10-109"><a href="#cb10-109" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-110"><a href="#cb10-110" aria-hidden="true" tabindex="-1"></a>study_panel <span class="ot">&lt;-</span> indego <span class="sc">%&gt;%</span></span>
+<span id="cb10-111"><a href="#cb10-111" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(start_station, interval60, <span class="at">name =</span> <span class="st">"Trip_Count"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb10-112"><a href="#cb10-112" aria-hidden="true" tabindex="-1"></a>  <span class="fu">complete</span>(start_station, <span class="at">interval60 =</span> all_hours,</span>
+<span id="cb10-113"><a href="#cb10-113" aria-hidden="true" tabindex="-1"></a>           <span class="at">fill =</span> <span class="fu">list</span>(<span class="at">Trip_Count =</span> <span class="dv">0</span>))</span>
+<span id="cb10-114"><a href="#cb10-114" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-115"><a href="#cb10-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-116"><a href="#cb10-116" aria-hidden="true" tabindex="-1"></a><span class="in">`count()`</span> only produces rows for hours that had at least one trip. <span class="in">`complete()`</span> adds every missing station-hour combination and fills it with zero.</span>
+<span id="cb10-117"><a href="#cb10-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-118"><a href="#cb10-118" aria-hidden="true" tabindex="-1"></a><span class="fu">### Why the zeros have to exist</span></span>
+<span id="cb10-119"><a href="#cb10-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-120"><a href="#cb10-120" aria-hidden="true" tabindex="-1"></a>A toy station with trips at 7:00 and 10:00 and nothing in between shows the problem:</span>
+<span id="cb10-121"><a href="#cb10-121" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-124"><a href="#cb10-124" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-125"><a href="#cb10-125" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: zeros-demo</span></span>
+<span id="cb10-126"><a href="#cb10-126" aria-hidden="true" tabindex="-1"></a>raw <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">hour =</span> <span class="fu">c</span>(<span class="dv">7</span>, <span class="dv">10</span>), <span class="at">trips =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">1</span>))</span>
+<span id="cb10-127"><a href="#cb10-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-128"><a href="#cb10-128" aria-hidden="true" tabindex="-1"></a><span class="co"># Without the zero rows: lag(1) at 10:00 points to 7:00, three hours earlier</span></span>
+<span id="cb10-129"><a href="#cb10-129" aria-hidden="true" tabindex="-1"></a>raw <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">lag1 =</span> <span class="fu">lag</span>(trips, <span class="dv">1</span>))</span>
+<span id="cb10-130"><a href="#cb10-130" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-131"><a href="#cb10-131" aria-hidden="true" tabindex="-1"></a><span class="co"># With the zero rows: lag(1) at 10:00 correctly points to 9:00</span></span>
+<span id="cb10-132"><a href="#cb10-132" aria-hidden="true" tabindex="-1"></a>raw <span class="sc">|&gt;</span></span>
+<span id="cb10-133"><a href="#cb10-133" aria-hidden="true" tabindex="-1"></a>  <span class="fu">complete</span>(<span class="at">hour =</span> <span class="dv">7</span><span class="sc">:</span><span class="dv">10</span>, <span class="at">fill =</span> <span class="fu">list</span>(<span class="at">trips =</span> <span class="dv">0</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb10-134"><a href="#cb10-134" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">lag1 =</span> <span class="fu">lag</span>(trips, <span class="dv">1</span>))</span>
+<span id="cb10-135"><a href="#cb10-135" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-136"><a href="#cb10-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-137"><a href="#cb10-137" aria-hidden="true" tabindex="-1"></a>Without the zero rows the model never sees a quiet hour, and **every lag is wrong**, because <span class="in">`lag()`</span> counts rows, not hours.</span>
+<span id="cb10-138"><a href="#cb10-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-139"><a href="#cb10-139" aria-hidden="true" tabindex="-1"></a><span class="fu">## You can only use what you'd know</span></span>
+<span id="cb10-140"><a href="#cb10-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-141"><a href="#cb10-141" aria-hidden="true" tabindex="-1"></a><span class="fu">### Temporal lags</span></span>
+<span id="cb10-142"><a href="#cb10-142" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-143"><a href="#cb10-143" aria-hidden="true" tabindex="-1"></a>A lag is **the same station's count *k* hours earlier**.</span>
+<span id="cb10-144"><a href="#cb10-144" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-147"><a href="#cb10-147" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-148"><a href="#cb10-148" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lags</span></span>
+<span id="cb10-149"><a href="#cb10-149" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-150"><a href="#cb10-150" aria-hidden="true" tabindex="-1"></a>study_panel <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span></span>
+<span id="cb10-151"><a href="#cb10-151" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(start_station, interval60) <span class="sc">%&gt;%</span></span>
+<span id="cb10-152"><a href="#cb10-152" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(start_station) <span class="sc">%&gt;%</span></span>
+<span id="cb10-153"><a href="#cb10-153" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">lag1   =</span> <span class="fu">lag</span>(Trip_Count, <span class="dv">1</span>),</span>
+<span id="cb10-154"><a href="#cb10-154" aria-hidden="true" tabindex="-1"></a>         <span class="at">lag3   =</span> <span class="fu">lag</span>(Trip_Count, <span class="dv">3</span>),</span>
+<span id="cb10-155"><a href="#cb10-155" aria-hidden="true" tabindex="-1"></a>         <span class="at">lag24  =</span> <span class="fu">lag</span>(Trip_Count, <span class="dv">24</span>),    <span class="co"># same hour yesterday</span></span>
+<span id="cb10-156"><a href="#cb10-156" aria-hidden="true" tabindex="-1"></a>         <span class="at">lag168 =</span> <span class="fu">lag</span>(Trip_Count, <span class="dv">168</span>)) <span class="sc">%&gt;%</span> <span class="co"># same hour last week</span></span>
+<span id="cb10-157"><a href="#cb10-157" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>()</span>
+<span id="cb10-158"><a href="#cb10-158" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-159"><a href="#cb10-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-160"><a href="#cb10-160" aria-hidden="true" tabindex="-1"></a>The <span class="in">`arrange()`</span> and <span class="in">`group_by()`</span> matter: without grouping, the first rows of one station would borrow lags from the end of the previous station.</span>
+<span id="cb10-161"><a href="#cb10-161" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-162"><a href="#cb10-162" aria-hidden="true" tabindex="-1"></a><span class="fu">### The forecast horizon</span></span>
+<span id="cb10-163"><a href="#cb10-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-164"><a href="#cb10-164" aria-hidden="true" tabindex="-1"></a>At **6:00 AM** I predict the **8:00 AM** hour. Which lags are actually available?</span>
+<span id="cb10-165"><a href="#cb10-165" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-166"><a href="#cb10-166" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Feature  <span class="pp">|</span> Refers to      <span class="pp">|</span> Known at 6 AM?                   <span class="pp">|</span></span>
+<span id="cb10-167"><a href="#cb10-167" aria-hidden="true" tabindex="-1"></a><span class="pp">|----------|----------------|----------------------------------|</span></span>
+<span id="cb10-168"><a href="#cb10-168" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`lag1`</span>   <span class="pp">|</span> 7 AM today     <span class="pp">|</span> **No**                           <span class="pp">|</span></span>
+<span id="cb10-169"><a href="#cb10-169" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`lag2`</span>   <span class="pp">|</span> 6 AM today     <span class="pp">|</span> **No** (the hour isn't over yet) <span class="pp">|</span></span>
+<span id="cb10-170"><a href="#cb10-170" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`lag3`</span>   <span class="pp">|</span> 5 AM today     <span class="pp">|</span> Yes                              <span class="pp">|</span></span>
+<span id="cb10-171"><a href="#cb10-171" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`lag24`</span>  <span class="pp">|</span> 8 AM yesterday <span class="pp">|</span> Yes                              <span class="pp">|</span></span>
+<span id="cb10-172"><a href="#cb10-172" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`lag168`</span> <span class="pp">|</span> 8 AM last week <span class="pp">|</span> Yes                              <span class="pp">|</span></span>
+<span id="cb10-173"><a href="#cb10-173" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-174"><a href="#cb10-174" aria-hidden="true" tabindex="-1"></a>::: callout-tip</span>
+<span id="cb10-175"><a href="#cb10-175" aria-hidden="true" tabindex="-1"></a><span class="fu">## Rule</span></span>
+<span id="cb10-176"><a href="#cb10-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-177"><a href="#cb10-177" aria-hidden="true" tabindex="-1"></a>The forecast horizon decides the shortest lag allowed. With a two-hour horizon, <span class="in">`lag1`</span> and <span class="in">`lag2`</span> are **leakage**: they would make the model look excellent in testing and be impossible to use in operations.</span>
+<span id="cb10-178"><a href="#cb10-178" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb10-179"><a href="#cb10-179" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-180"><a href="#cb10-180" aria-hidden="true" tabindex="-1"></a><span class="fu">### Train on the past, test on the future</span></span>
+<span id="cb10-181"><a href="#cb10-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-182"><a href="#cb10-182" aria-hidden="true" tabindex="-1"></a><span class="in">```         </span></span>
+<span id="cb10-183"><a href="#cb10-183" aria-hidden="true" tabindex="-1"></a><span class="in">Jan 8 ———————————————— Mar 4 | Mar 5 ———————— Mar 31</span></span>
+<span id="cb10-184"><a href="#cb10-184" aria-hidden="true" tabindex="-1"></a><span class="in">           TRAIN             |       TEST</span></span>
+<span id="cb10-185"><a href="#cb10-185" aria-hidden="true" tabindex="-1"></a><span class="in">       345,408 rows          |   166,536 rows</span></span>
+<span id="cb10-186"><a href="#cb10-186" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-187"><a href="#cb10-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-188"><a href="#cb10-188" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Never the reverse; a random split would let the model "see" the future.</span>
+<span id="cb10-189"><a href="#cb10-189" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Training starts on **8 January**, not 1 January, because <span class="in">`lag168`</span> needs a full week of history.</span>
+<span id="cb10-190"><a href="#cb10-190" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**257 stations** appear in both periods (257 × 1,344 training hours = 345,408; 257 × 648 test hours = 166,536).</span>
+<span id="cb10-191"><a href="#cb10-191" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Seven stations open in March**, so they have no training history at all.</span>
+<span id="cb10-192"><a href="#cb10-192" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-193"><a href="#cb10-193" aria-hidden="true" tabindex="-1"></a><span class="fu">## Poisson, again</span></span>
+<span id="cb10-194"><a href="#cb10-194" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-195"><a href="#cb10-195" aria-hidden="true" tabindex="-1"></a><span class="fu">### Why not OLS?</span></span>
+<span id="cb10-196"><a href="#cb10-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-197"><a href="#cb10-197" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Model                             <span class="pp">|</span> Share of test predictions <span class="sc">\&lt;</span> 0 <span class="pp">|</span></span>
+<span id="cb10-198"><a href="#cb10-198" aria-hidden="true" tabindex="-1"></a><span class="pp">|-----------------------------------|--------------------------------|</span></span>
+<span id="cb10-199"><a href="#cb10-199" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> OLS: hour + day                   <span class="pp">|</span> 5.6%                           <span class="pp">|</span></span>
+<span id="cb10-200"><a href="#cb10-200" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> OLS: lags + station fixed effects <span class="pp">|</span> **18.4%**                      <span class="pp">|</span></span>
+<span id="cb10-201"><a href="#cb10-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-202"><a href="#cb10-202" aria-hidden="true" tabindex="-1"></a>OLS happily predicts negative bike trips. Poisson models the **log of the expected count** and then exponentiates, so its predictions can never fall below zero.</span>
+<span id="cb10-203"><a href="#cb10-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-204"><a href="#cb10-204" aria-hidden="true" tabindex="-1"></a><span class="fu">### Reading the coefficients</span></span>
+<span id="cb10-205"><a href="#cb10-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-206"><a href="#cb10-206" aria-hidden="true" tabindex="-1"></a>Time-only Poisson model; the reference category is **midnight on a Monday**.</span>
+<span id="cb10-207"><a href="#cb10-207" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-210"><a href="#cb10-210" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-211"><a href="#cb10-211" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: coef-table</span></span>
+<span id="cb10-212"><a href="#cb10-212" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(</span>
+<span id="cb10-213"><a href="#cb10-213" aria-hidden="true" tabindex="-1"></a>  <span class="at">term =</span> <span class="fu">c</span>(<span class="st">"8 AM"</span>, <span class="st">"5 PM"</span>, <span class="st">"Saturday"</span>),</span>
+<span id="cb10-214"><a href="#cb10-214" aria-hidden="true" tabindex="-1"></a>  <span class="at">beta =</span> <span class="fu">c</span>(<span class="fl">1.89</span>, <span class="fl">2.17</span>, <span class="sc">-</span><span class="fl">0.32</span>)</span>
+<span id="cb10-215"><a href="#cb10-215" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb10-216"><a href="#cb10-216" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="st">`</span><span class="at">e^beta</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">exp</span>(beta), <span class="dv">2</span>),</span>
+<span id="cb10-217"><a href="#cb10-217" aria-hidden="true" tabindex="-1"></a>         <span class="at">meaning =</span> <span class="fu">c</span>(<span class="st">"6.6× the midnight rate"</span>,</span>
+<span id="cb10-218"><a href="#cb10-218" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"8.8× the midnight rate"</span>,</span>
+<span id="cb10-219"><a href="#cb10-219" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"about 27% fewer trips than Monday"</span>))</span>
+<span id="cb10-220"><a href="#cb10-220" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-221"><a href="#cb10-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-222"><a href="#cb10-222" aria-hidden="true" tabindex="-1"></a>Each coefficient is a **multiplier** on the expected count once exponentiated: e\^β − 1 gives the percentage change. The evening peak (5 PM) is stronger than the morning peak (8 AM).</span>
+<span id="cb10-223"><a href="#cb10-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-224"><a href="#cb10-224" aria-hidden="true" tabindex="-1"></a><span class="fu">### Put count predictors on the log scale</span></span>
+<span id="cb10-225"><a href="#cb10-225" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-226"><a href="#cb10-226" aria-hidden="true" tabindex="-1"></a>In a Poisson model the right-hand side is the *log* of the expected count:</span>
+<span id="cb10-227"><a href="#cb10-227" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-228"><a href="#cb10-228" aria-hidden="true" tabindex="-1"></a>$$\log(\text{expected trips}) = \dots + 0.2 \times \text{lag24}$$</span>
+<span id="cb10-229"><a href="#cb10-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-230"><a href="#cb10-230" aria-hidden="true" tabindex="-1"></a>If <span class="in">`lag24`</span> goes in raw, its effect is exponential:</span>
+<span id="cb10-231"><a href="#cb10-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-232"><a href="#cb10-232" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Yesterday had 2 trips → multiply by e^0.4^ ≈ **1.5**</span>
+<span id="cb10-233"><a href="#cb10-233" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Yesterday had 20 trips → multiply by e^4^ ≈ **55**</span>
+<span id="cb10-234"><a href="#cb10-234" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-235"><a href="#cb10-235" aria-hidden="true" tabindex="-1"></a>A busy station's lag therefore explodes the prediction. The fix is to log the count predictor with <span class="in">`log1p()`</span> (log(1 + x), which handles zeros):</span>
+<span id="cb10-236"><a href="#cb10-236" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-237"><a href="#cb10-237" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Model            <span class="pp">|</span> RMSE     <span class="pp">|</span></span>
+<span id="cb10-238"><a href="#cb10-238" aria-hidden="true" tabindex="-1"></a><span class="pp">|------------------|----------|</span></span>
+<span id="cb10-239"><a href="#cb10-239" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> hour + day       <span class="pp">|</span> 1.02     <span class="pp">|</span></span>
+<span id="cb10-240"><a href="#cb10-240" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="sc">\+</span> raw lags      <span class="pp">|</span> **1.80** <span class="pp">|</span></span>
+<span id="cb10-241"><a href="#cb10-241" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="sc">\+</span> <span class="in">`log1p(lags)`</span> <span class="pp">|</span> 0.91     <span class="pp">|</span></span>
+<span id="cb10-242"><a href="#cb10-242" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-243"><a href="#cb10-243" aria-hidden="true" tabindex="-1"></a>Raw lags made the model *worse* than having no lags; logged lags made it better.</span>
+<span id="cb10-244"><a href="#cb10-244" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-245"><a href="#cb10-245" aria-hidden="true" tabindex="-1"></a>::: callout-tip</span>
+<span id="cb10-246"><a href="#cb10-246" aria-hidden="true" tabindex="-1"></a><span class="fu">## Rule</span></span>
+<span id="cb10-247"><a href="#cb10-247" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-248"><a href="#cb10-248" aria-hidden="true" tabindex="-1"></a>In a Poisson model, put count predictors on the log scale. My understanding of why: the log link logs the **expected outcome**, not the predictors, so with <span class="in">`log1p(lag)`</span> on the right-hand side the coefficient becomes an elasticity-like term (expected trips scale roughly as a power of yesterday's trips) instead of an exponential.</span>
+<span id="cb10-249"><a href="#cb10-249" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb10-250"><a href="#cb10-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-251"><a href="#cb10-251" aria-hidden="true" tabindex="-1"></a><span class="fu">## Comparing a model to simple baselines</span></span>
+<span id="cb10-252"><a href="#cb10-252" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-253"><a href="#cb10-253" aria-hidden="true" tabindex="-1"></a><span class="fu">### The baselines</span></span>
+<span id="cb10-254"><a href="#cb10-254" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-255"><a href="#cb10-255" aria-hidden="true" tabindex="-1"></a>Before trusting a model, compare it with forecasts that need no modelling:</span>
+<span id="cb10-256"><a href="#cb10-256" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-257"><a href="#cb10-257" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>**Predict 0** trips for every station and hour.</span>
+<span id="cb10-258"><a href="#cb10-258" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>**Same hour last week** (i.e. <span class="in">`lag168`</span>).</span>
+<span id="cb10-259"><a href="#cb10-259" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>**Lookup table:** the training-period average for that station, day of the week and hour.</span>
+<span id="cb10-260"><a href="#cb10-260" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-263"><a href="#cb10-263" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-264"><a href="#cb10-264" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: baselines</span></span>
+<span id="cb10-265"><a href="#cb10-265" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-266"><a href="#cb10-266" aria-hidden="true" tabindex="-1"></a>lookup <span class="ot">&lt;-</span> train <span class="sc">%&gt;%</span></span>
+<span id="cb10-267"><a href="#cb10-267" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(start_station, dotw, hour) <span class="sc">%&gt;%</span></span>
+<span id="cb10-268"><a href="#cb10-268" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">pred_lookup =</span> <span class="fu">mean</span>(Trip_Count), <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
+<span id="cb10-269"><a href="#cb10-269" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-270"><a href="#cb10-270" aria-hidden="true" tabindex="-1"></a>test <span class="ot">&lt;-</span> test <span class="sc">%&gt;%</span></span>
+<span id="cb10-271"><a href="#cb10-271" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(lookup, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"start_station"</span>, <span class="st">"dotw"</span>, <span class="st">"hour"</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb10-272"><a href="#cb10-272" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">pred_zero     =</span> <span class="dv">0</span>,</span>
+<span id="cb10-273"><a href="#cb10-273" aria-hidden="true" tabindex="-1"></a>         <span class="at">pred_lastweek =</span> lag168,</span>
+<span id="cb10-274"><a href="#cb10-274" aria-hidden="true" tabindex="-1"></a>         <span class="at">pred_poisson  =</span> <span class="fu">predict</span>(best_model, <span class="at">newdata =</span> ., <span class="at">type =</span> <span class="st">"response"</span>))</span>
+<span id="cb10-275"><a href="#cb10-275" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-276"><a href="#cb10-276" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> <span class="cf">function</span>(pred, obs) {</span>
+<span id="cb10-277"><a href="#cb10-277" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">MAE  =</span> <span class="fu">mean</span>(<span class="fu">abs</span>(pred <span class="sc">-</span> obs), <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb10-278"><a href="#cb10-278" aria-hidden="true" tabindex="-1"></a>         <span class="at">RMSE =</span> <span class="fu">sqrt</span>(<span class="fu">mean</span>((pred <span class="sc">-</span> obs)<span class="sc">^</span><span class="dv">2</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)))</span>
+<span id="cb10-279"><a href="#cb10-279" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb10-280"><a href="#cb10-280" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-281"><a href="#cb10-281" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(</span>
+<span id="cb10-282"><a href="#cb10-282" aria-hidden="true" tabindex="-1"></a>  <span class="at">zero      =</span> <span class="fu">score</span>(test<span class="sc">$</span>pred_zero,     test<span class="sc">$</span>Trip_Count),</span>
+<span id="cb10-283"><a href="#cb10-283" aria-hidden="true" tabindex="-1"></a>  <span class="at">last_week =</span> <span class="fu">score</span>(test<span class="sc">$</span>pred_lastweek, test<span class="sc">$</span>Trip_Count),</span>
+<span id="cb10-284"><a href="#cb10-284" aria-hidden="true" tabindex="-1"></a>  <span class="at">lookup    =</span> <span class="fu">score</span>(test<span class="sc">$</span>pred_lookup,   test<span class="sc">$</span>Trip_Count),</span>
+<span id="cb10-285"><a href="#cb10-285" aria-hidden="true" tabindex="-1"></a>  <span class="at">poisson   =</span> <span class="fu">score</span>(test<span class="sc">$</span>pred_poisson,  test<span class="sc">$</span>Trip_Count),</span>
+<span id="cb10-286"><a href="#cb10-286" aria-hidden="true" tabindex="-1"></a>  <span class="at">.id =</span> <span class="st">"model"</span></span>
+<span id="cb10-287"><a href="#cb10-287" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-288"><a href="#cb10-288" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-289"><a href="#cb10-289" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-290"><a href="#cb10-290" aria-hidden="true" tabindex="-1"></a>Note <span class="in">`type = "response"`</span>: without it <span class="in">`predict()`</span> returns the log of the expected count.</span>
+<span id="cb10-291"><a href="#cb10-291" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-292"><a href="#cb10-292" aria-hidden="true" tabindex="-1"></a><span class="fu">### Translating the results</span></span>
+<span id="cb10-293"><a href="#cb10-293" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-294"><a href="#cb10-294" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>**"Predict 0" beats the Poisson model on MAE.** 73% of test station-hours are zero. MAE rewards predictions close to the *typical* value (it is minimised by the median, which is zero), whereas Poisson predicts the conditional *mean*.</span>
+<span id="cb10-295"><a href="#cb10-295" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>**The lookup table has the lowest MAE** of anything tried. The best model has a slightly lower RMSE than the lookup table, but the difference is small.</span>
+<span id="cb10-296"><a href="#cb10-296" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>**Station fixed effects beat distance to City Hall**, but a fixed effect cannot produce a prediction for a station that was not in the training data, i.e. the seven stations that opened in March.</span>
+<span id="cb10-297"><a href="#cb10-297" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-298"><a href="#cb10-298" aria-hidden="true" tabindex="-1"></a><span class="fu">### So which model should I choose?</span></span>
+<span id="cb10-299"><a href="#cb10-299" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-300"><a href="#cb10-300" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>A forecast of zero would mean never sending a rebalancing truck anywhere. It "wins" MAE and is operationally useless.</span>
+<span id="cb10-301"><a href="#cb10-301" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**RMSE punishes the big misses at busy stations during rush hour**, which are exactly the misses that leave someone at an empty dock.</span>
+<span id="cb10-302"><a href="#cb10-302" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The choice is not purely data-driven; I have to think about the application and what an error means in practice.</span>
+<span id="cb10-303"><a href="#cb10-303" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-304"><a href="#cb10-304" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Metric <span class="pp">|</span> Minimised by <span class="pp">|</span> Rewards <span class="pp">|</span> Good when <span class="pp">|</span></span>
+<span id="cb10-305"><a href="#cb10-305" aria-hidden="true" tabindex="-1"></a><span class="pp">|------------------|------------------|------------------|------------------|</span></span>
+<span id="cb10-306"><a href="#cb10-306" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> MAE <span class="pp">|</span> the median <span class="pp">|</span> being right on typical (mostly zero) hours <span class="pp">|</span> all errors cost the same <span class="pp">|</span></span>
+<span id="cb10-307"><a href="#cb10-307" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> RMSE <span class="pp">|</span> the mean <span class="pp">|</span> avoiding large misses <span class="pp">|</span> big misses are disproportionately costly <span class="pp">|</span></span>
+<span id="cb10-308"><a href="#cb10-308" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-309"><a href="#cb10-309" aria-hidden="true" tabindex="-1"></a><span class="fu">### Ridership changed between training and testing</span></span>
+<span id="cb10-310"><a href="#cb10-310" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-311"><a href="#cb10-311" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The best model **under-predicted on 25 of the 27 test days**.</span>
+<span id="cb10-312"><a href="#cb10-312" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>On **29 March** it predicted about 1,800 trips; **4,155** happened.</span>
+<span id="cb10-313"><a href="#cb10-313" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Two sources of error: (1) day-to-day swings that a variable such as **weather** may explain; (2) a broader **seasonal ramp-up** into spring that a model trained on January–February levels has never seen. Weather can help with the first; the second is a change in the underlying level that the training period cannot teach.</span>
+<span id="cb10-314"><a href="#cb10-314" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-315"><a href="#cb10-315" aria-hidden="true" tabindex="-1"></a><span class="fu">### Fly Eagles Fly</span></span>
+<span id="cb10-316"><a href="#cb10-316" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-317"><a href="#cb10-317" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**14 February 2025** (the Super Bowl parade): **4,192** trips against an average of **2,319** on other Fridays.</span>
+<span id="cb10-318"><a href="#cb10-318" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>A parade dummy gets a coefficient of e^0.65^ ≈ **1.9×**.</span>
+<span id="cb10-319"><a href="#cb10-319" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Its effect on test MAE is **zero**, because there is no parade in March.</span>
+<span id="cb10-320"><a href="#cb10-320" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-321"><a href="#cb10-321" aria-hidden="true" tabindex="-1"></a>::: callout-note</span>
+<span id="cb10-322"><a href="#cb10-322" aria-hidden="true" tabindex="-1"></a><span class="fu">## Lesson</span></span>
+<span id="cb10-323"><a href="#cb10-323" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-324"><a href="#cb10-324" aria-hidden="true" tabindex="-1"></a>I can *learn* a rare event, but a temporal split cannot *check* it. Rare-event dummies mostly protect the other coefficients from being distorted by the outlier.</span>
+<span id="cb10-325"><a href="#cb10-325" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb10-326"><a href="#cb10-326" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-327"><a href="#cb10-327" aria-hidden="true" tabindex="-1"></a><span class="fu">## Lab: `week12_lab.qmd`</span></span>
+<span id="cb10-328"><a href="#cb10-328" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-329"><a href="#cb10-329" aria-hidden="true" tabindex="-1"></a>Build a space-time model, then add weather.</span>
+<span id="cb10-330"><a href="#cb10-330" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-331"><a href="#cb10-331" aria-hidden="true" tabindex="-1"></a><span class="fu">### Traps to read before starting</span></span>
+<span id="cb10-332"><a href="#cb10-332" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-333"><a href="#cb10-333" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Ordered factors.** <span class="in">`wday(label = TRUE)`</span> returns an *ordered* factor, so <span class="in">`glm()`</span> uses polynomial contrasts and the output shows <span class="in">`dotw.L`</span>, <span class="in">`dotw.Q`</span>, etc. Convert it to an unordered factor first.</span>
+<span id="cb10-334"><a href="#cb10-334" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Time zones.** Weather from `riem` is in **UTC**; trip times are local clock time. Convert before joining (and note that daylight saving time began on 9 March 2025, inside the test period, so the offset changes from −5 to −4 hours).</span>
+<span id="cb10-335"><a href="#cb10-335" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Duplicate weather reports.** The airport sometimes reports more than once an hour. Collapse to **one row per hour before** joining, or the join duplicates station-hours.</span>
+<span id="cb10-336"><a href="#cb10-336" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Slow fixed effects.** The station fixed-effects model takes 1–2 minutes to fit. Let it run; there is a <span class="in">`fixest`</span> fallback.</span>
+<span id="cb10-337"><a href="#cb10-337" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Checkpoints.** Each part of the lab has one. If my numbers are off, fix it before moving on.</span>
+<span id="cb10-338"><a href="#cb10-338" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-339"><a href="#cb10-339" aria-hidden="true" tabindex="-1"></a><span class="fu">### Code sketch</span></span>
+<span id="cb10-340"><a href="#cb10-340" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-343"><a href="#cb10-343" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-344"><a href="#cb10-344" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lab-sketch</span></span>
+<span id="cb10-345"><a href="#cb10-345" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb10-346"><a href="#cb10-346" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb10-347"><a href="#cb10-347" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lubridate)</span>
+<span id="cb10-348"><a href="#cb10-348" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(riem)</span>
+<span id="cb10-349"><a href="#cb10-349" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-350"><a href="#cb10-350" aria-hidden="true" tabindex="-1"></a><span class="co"># Day of week as an unordered factor, Monday as the reference</span></span>
+<span id="cb10-351"><a href="#cb10-351" aria-hidden="true" tabindex="-1"></a>study_panel <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span></span>
+<span id="cb10-352"><a href="#cb10-352" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">hour =</span> <span class="fu">hour</span>(interval60),</span>
+<span id="cb10-353"><a href="#cb10-353" aria-hidden="true" tabindex="-1"></a>         <span class="at">hour_f =</span> <span class="fu">factor</span>(hour),</span>
+<span id="cb10-354"><a href="#cb10-354" aria-hidden="true" tabindex="-1"></a>         <span class="at">dotw =</span> <span class="fu">wday</span>(interval60, <span class="at">label =</span> <span class="cn">TRUE</span>, <span class="at">week_start =</span> <span class="dv">1</span>),</span>
+<span id="cb10-355"><a href="#cb10-355" aria-hidden="true" tabindex="-1"></a>         <span class="at">dotw =</span> <span class="fu">relevel</span>(<span class="fu">factor</span>(dotw, <span class="at">ordered =</span> <span class="cn">FALSE</span>), <span class="at">ref =</span> <span class="st">"Mon"</span>))</span>
+<span id="cb10-356"><a href="#cb10-356" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-357"><a href="#cb10-357" aria-hidden="true" tabindex="-1"></a><span class="co"># Weather: UTC -&gt; local time, then one row per hour</span></span>
+<span id="cb10-358"><a href="#cb10-358" aria-hidden="true" tabindex="-1"></a>weather <span class="ot">&lt;-</span> <span class="fu">riem_measures</span>(<span class="at">station =</span> <span class="st">"PHL"</span>,</span>
+<span id="cb10-359"><a href="#cb10-359" aria-hidden="true" tabindex="-1"></a>                         <span class="at">date_start =</span> <span class="st">"2025-01-01"</span>,</span>
+<span id="cb10-360"><a href="#cb10-360" aria-hidden="true" tabindex="-1"></a>                         <span class="at">date_end   =</span> <span class="st">"2025-04-01"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb10-361"><a href="#cb10-361" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">interval60 =</span> <span class="fu">floor_date</span>(<span class="fu">with_tz</span>(valid, <span class="at">tzone =</span> <span class="st">"America/New_York"</span>), <span class="st">"hour"</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb10-362"><a href="#cb10-362" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(interval60) <span class="sc">%&gt;%</span></span>
+<span id="cb10-363"><a href="#cb10-363" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">temp   =</span> <span class="fu">mean</span>(tmpf, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb10-364"><a href="#cb10-364" aria-hidden="true" tabindex="-1"></a>            <span class="at">precip =</span> <span class="fu">max</span>(p01i, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),   <span class="co"># hourly accumulation: take max, not sum</span></span>
+<span id="cb10-365"><a href="#cb10-365" aria-hidden="true" tabindex="-1"></a>            <span class="at">wind   =</span> <span class="fu">mean</span>(sknt, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb10-366"><a href="#cb10-366" aria-hidden="true" tabindex="-1"></a>            <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb10-367"><a href="#cb10-367" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">c</span>(temp, precip, wind), <span class="sc">~</span> <span class="fu">ifelse</span>(<span class="fu">is.infinite</span>(.x), <span class="cn">NA</span>, .x)))</span>
+<span id="cb10-368"><a href="#cb10-368" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-369"><a href="#cb10-369" aria-hidden="true" tabindex="-1"></a>study_panel <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span> <span class="fu">left_join</span>(weather, <span class="at">by =</span> <span class="st">"interval60"</span>)</span>
+<span id="cb10-370"><a href="#cb10-370" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-371"><a href="#cb10-371" aria-hidden="true" tabindex="-1"></a><span class="co"># Split by time</span></span>
+<span id="cb10-372"><a href="#cb10-372" aria-hidden="true" tabindex="-1"></a>train <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span> <span class="fu">filter</span>(interval60 <span class="sc">&gt;=</span> <span class="fu">ymd</span>(<span class="st">"2025-01-08"</span>, <span class="at">tz =</span> <span class="st">"America/New_York"</span>),</span>
+<span id="cb10-373"><a href="#cb10-373" aria-hidden="true" tabindex="-1"></a>                                interval60 <span class="sc">&lt;</span>  <span class="fu">ymd</span>(<span class="st">"2025-03-05"</span>, <span class="at">tz =</span> <span class="st">"America/New_York"</span>))</span>
+<span id="cb10-374"><a href="#cb10-374" aria-hidden="true" tabindex="-1"></a>test  <span class="ot">&lt;-</span> study_panel <span class="sc">%&gt;%</span> <span class="fu">filter</span>(interval60 <span class="sc">&gt;=</span> <span class="fu">ymd</span>(<span class="st">"2025-03-05"</span>, <span class="at">tz =</span> <span class="st">"America/New_York"</span>))</span>
+<span id="cb10-375"><a href="#cb10-375" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-376"><a href="#cb10-376" aria-hidden="true" tabindex="-1"></a><span class="co"># Space-time Poisson with station fixed effects and logged lags</span></span>
+<span id="cb10-377"><a href="#cb10-377" aria-hidden="true" tabindex="-1"></a>m_fe <span class="ot">&lt;-</span> <span class="fu">glm</span>(Trip_Count <span class="sc">~</span> hour_f <span class="sc">+</span> dotw <span class="sc">+</span></span>
+<span id="cb10-378"><a href="#cb10-378" aria-hidden="true" tabindex="-1"></a>              <span class="fu">log1p</span>(lag3) <span class="sc">+</span> <span class="fu">log1p</span>(lag24) <span class="sc">+</span> <span class="fu">log1p</span>(lag168) <span class="sc">+</span></span>
+<span id="cb10-379"><a href="#cb10-379" aria-hidden="true" tabindex="-1"></a>              temp <span class="sc">+</span> precip <span class="sc">+</span> <span class="fu">factor</span>(start_station),</span>
+<span id="cb10-380"><a href="#cb10-380" aria-hidden="true" tabindex="-1"></a>            <span class="at">family =</span> poisson, <span class="at">data =</span> train)</span>
+<span id="cb10-381"><a href="#cb10-381" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-382"><a href="#cb10-382" aria-hidden="true" tabindex="-1"></a><span class="co"># Faster equivalent with fixest</span></span>
+<span id="cb10-383"><a href="#cb10-383" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(fixest)</span>
+<span id="cb10-384"><a href="#cb10-384" aria-hidden="true" tabindex="-1"></a>m_fe_fast <span class="ot">&lt;-</span> <span class="fu">fepois</span>(Trip_Count <span class="sc">~</span> <span class="fu">log1p</span>(lag3) <span class="sc">+</span> <span class="fu">log1p</span>(lag24) <span class="sc">+</span> <span class="fu">log1p</span>(lag168) <span class="sc">+</span></span>
+<span id="cb10-385"><a href="#cb10-385" aria-hidden="true" tabindex="-1"></a>                      temp <span class="sc">+</span> precip <span class="sc">|</span> start_station <span class="sc">+</span> hour_f <span class="sc">+</span> dotw,</span>
+<span id="cb10-386"><a href="#cb10-386" aria-hidden="true" tabindex="-1"></a>                    <span class="at">data =</span> train)</span>
+<span id="cb10-387"><a href="#cb10-387" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-388"><a href="#cb10-388" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-389"><a href="#cb10-389" aria-hidden="true" tabindex="-1"></a>The trip timestamps must also be in <span class="in">`America/New_York`</span>; if they were parsed as UTC, use <span class="in">`force_tz()`</span> (same clock time, new zone) rather than <span class="in">`with_tz()`</span> (same instant, new clock time).</span>
+<span id="cb10-390"><a href="#cb10-390" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-391"><a href="#cb10-391" aria-hidden="true" tabindex="-1"></a><span class="fu">## Glossary</span></span>
+<span id="cb10-392"><a href="#cb10-392" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-393"><a href="#cb10-393" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Term <span class="pp">|</span> Meaning <span class="pp">|</span></span>
+<span id="cb10-394"><a href="#cb10-394" aria-hidden="true" tabindex="-1"></a><span class="pp">|------------------------------------|------------------------------------|</span></span>
+<span id="cb10-395"><a href="#cb10-395" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Panel data <span class="pp">|</span> Repeated observations of the same units over time (here, station × hour) <span class="pp">|</span></span>
+<span id="cb10-396"><a href="#cb10-396" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Temporal lag <span class="pp">|</span> The same unit's value *k* periods earlier <span class="pp">|</span></span>
+<span id="cb10-397"><a href="#cb10-397" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Forecast horizon <span class="pp">|</span> How far ahead the forecast is made; sets the shortest usable lag <span class="pp">|</span></span>
+<span id="cb10-398"><a href="#cb10-398" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Leakage <span class="pp">|</span> Using information that would not be available at forecast time <span class="pp">|</span></span>
+<span id="cb10-399"><a href="#cb10-399" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Temporal split <span class="pp">|</span> Training on an earlier period, testing on a later one <span class="pp">|</span></span>
+<span id="cb10-400"><a href="#cb10-400" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Fixed effect <span class="pp">|</span> A separate intercept per unit (station); cannot predict unseen units <span class="pp">|</span></span>
+<span id="cb10-401"><a href="#cb10-401" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`log1p()`</span> <span class="pp">|</span> log(1 + x); logs counts that include zeros <span class="pp">|</span></span>
+<span id="cb10-402"><a href="#cb10-402" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Baseline <span class="pp">|</span> A simple, model-free forecast a model must beat to be worth using <span class="pp">|</span></span>
+<span id="cb10-403"><a href="#cb10-403" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> MAE / RMSE <span class="pp">|</span> Mean absolute error / root mean squared error; RMSE penalises large misses more <span class="pp">|</span></span>
+<span id="cb10-404"><a href="#cb10-404" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-405"><a href="#cb10-405" aria-hidden="true" tabindex="-1"></a><span class="fu">## Questions I'm taking away</span></span>
+<span id="cb10-406"><a href="#cb10-406" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-407"><a href="#cb10-407" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>How would I forecast the seven new March stations? Distance to City Hall, nearby-station demand or land use could stand in for a fixed effect.</span>
+<span id="cb10-408"><a href="#cb10-408" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>Would rolling re-training (re-fitting each week on the most recent data) fix the spring under-prediction better than adding weather?</span>
+<span id="cb10-409"><a href="#cb10-409" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>Since 73% of station-hours are zero, would a zero-inflated or negative binomial model be a better fit than plain Poisson?</span>
+<span id="cb10-410"><a href="#cb10-410" aria-hidden="true" tabindex="-1"></a><span class="ss">4.  </span>For rebalancing decisions, should the evaluation focus only on busy stations during peak hours rather than averaging over every station-hour?</span>
+</code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+</div></div></div></div></div>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

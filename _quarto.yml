@@ -18,7 +18,8 @@ website:
         text: "Weekly Notes"
       - href: assignments/index.qmd
         text: "Assignments"
-      - href: contact.qmd
+      - href: about.qmd#lets-connect
+        text: Contact
 
 
     right:
