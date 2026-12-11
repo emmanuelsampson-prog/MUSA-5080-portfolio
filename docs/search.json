@@ -103,5 +103,47 @@
     "title": "Which Five Schools?",
     "section": "Team contributions",
     "text": "Team contributions\n\n\n\n\n\n\n\nMember\nContribution\n\n\n\n\nFrederick Abalo\nData and outcome: crash files, cleaning, school locations and the school-hour outcome.\n\n\nLeo Leung\nFeatures and models: High Injury Network, SEPTA stops, census variables and Poisson models A to F.\n\n\nYogi Patnaik\nValidation and fairness: validation and test years, cross-validation by district, Moran’s I, and errors by income and race.\n\n\nEmmanuel Sampson\nProject lead: maps and charts, five-site rule, write-up, report and deck."
+  },
+  {
+    "objectID": "assignments/index.html",
+    "href": "assignments/index.html",
+    "title": "Assignments",
+    "section": "",
+    "text": "Completed assignments for MUSA 5080, with findings, visualizations, and expandable code."
+  },
+  {
+    "objectID": "assignments/index.html#assignment-6-parole-reform-and-race-blind-risk-models",
+    "href": "assignments/index.html#assignment-6-parole-reform-and-race-blind-risk-models",
+    "title": "Assignments",
+    "section": "Assignment 6: Parole Reform and Race-Blind Risk Models",
+    "text": "Assignment 6: Parole Reform and Race-Blind Risk Models\nBuild a recidivism risk model for Georgia parolees from the NIJ Recidivism Forecasting Challenge data, choose decision thresholds for restrictive supervision and reentry services, and test whether a model that leaves race out treats Black and white parolees the same."
+  },
+  {
+    "objectID": "assignments/index.html#assignment-5-house-price-prediction-in-chicago",
+    "href": "assignments/index.html#assignment-5-house-price-prediction-in-chicago",
+    "title": "Assignments",
+    "section": "Assignment 5: House Price Prediction in Chicago",
+    "text": "Assignment 5: House Price Prediction in Chicago\nUse property characteristics and spatial features to predict Chicago house sale prices, compare models with cross-validation, and examine residual patterns and valuation errors."
+  },
+  {
+    "objectID": "assignments/index.html#assignment-4-predicting-car-free-households-in-philadelphia",
+    "href": "assignments/index.html#assignment-4-predicting-car-free-households-in-philadelphia",
+    "title": "Assignments",
+    "section": "Assignment 4: Predicting Car-Free Households in Philadelphia",
+    "text": "Assignment 4: Predicting Car-Free Households in Philadelphia\nBuild spatial features and test how each one changes the cross-validated error of a model predicting car-free households across Philadelphia tracts."
+  },
+  {
+    "objectID": "assignments/index.html#assignment-3-measuring-poverty-in-philadelphia",
+    "href": "assignments/index.html#assignment-3-measuring-poverty-in-philadelphia",
+    "title": "Assignments",
+    "section": "Assignment 3: Measuring Poverty in Philadelphia",
+    "text": "Assignment 3: Measuring Poverty in Philadelphia\nHow did poverty change across Philadelphia? Compare poverty estimates for 2006–2010 and 2013–2017, with margins of error and a graph showing which tract-level changes are statistically significant."
+  },
+  {
+    "objectID": "assignments/index.html#assignment-2-who-do-we-know-the-least-about",
+    "href": "assignments/index.html#assignment-2-who-do-we-know-the-least-about",
+    "title": "Assignments",
+    "section": "Assignment 2: Who Do We Know the Least About?",
+    "text": "Assignment 2: Who Do We Know the Least About?\nExplore uncertainty in American Community Survey estimates and what margins of error reveal about the reliability of the data."
   }
 ]
